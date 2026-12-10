@@ -1,11 +1,18 @@
 import type { ComponentType, CSSProperties } from "react";
+import { Sparkles } from "lucide-react";
 
 export interface CatalogApp {
   id: number;
   name: string;
   url: string;
   description: string;
-  category: "code-editor" | "content-writing" | "training" | "study" | "chat";
+  category:
+    | "code-editor"
+    | "content-writing"
+    | "training"
+    | "study"
+    | "chat"
+    | "ai-tools";
   status: "Active" | "Maintenance" | "Inactive";
   iconColor: string; // tailwind gradient classes
   gradientFrom: string;
@@ -113,5 +120,17 @@ export const catalogApps: CatalogApp[] = [
     iconColor: "from-blue-400 to-sky-300",
     gradientFrom: "#1976d2",
     gradientTo: "#42a5f5",
+  },
+  {
+    id: 14,
+    name: "Bunny Tools",
+    url: "/modules/bunny-tools",
+    description: "AI-powered generators for writing, analysis, engineering, planning, and creative work — with reusable agents, skills, variables, and a saved-output library.",
+    category: "ai-tools",
+    status: "Active",
+    iconColor: "from-amber-400 to-yellow-300",
+    gradientFrom: "#f59e0b",
+    gradientTo: "#fbbf24",
+    icon: Sparkles,
   },
 ];

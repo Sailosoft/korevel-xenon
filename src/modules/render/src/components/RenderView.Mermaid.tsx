@@ -23,12 +23,25 @@ function ensureInit() {
       securityLevel: "loose",
       // Turn OFF mermaid's built-in error rendering so it does not emit the
       // "Syntax error" HTML/SVG popup when a diagram cannot be rendered.
-      // Errors are detected ourselves via mermaid.parse() and shown through a
-      // clean custom error UI (fix: mermaid popup when it cannot render).
+      // render() then throws and the error is shown through a clean custom UI.
       suppressErrorRendering: true,
     });
     initialized = true;
   }
+}
+
+// Mermaid keeps its parser/config state in module-level singletons, so
+// overlapping parse/render calls (React StrictMode double-effects, several
+// diagrams on screen at once) can corrupt each other and make a perfectly
+// valid diagram fail intermittently. Serialize every call through one chain.
+let mermaidQueue: Promise<unknown> = Promise.resolve();
+function enqueueMermaid<T>(task: () => Promise<T>): Promise<T> {
+  const run = mermaidQueue.then(task, task);
+  mermaidQueue = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
 }
 
 // ── Props ─────────────────────────────────────────────────────────────────
@@ -84,25 +97,20 @@ export default function MermaidRenderer({ chart, className = "" }: MermaidRender
 
     const id = ++renderIdRef.current;
     const renderId = `mermaid-${id}`;
+    let cancelled = false;
 
-    // Validate the diagram first (with suppressErrors so it never throws) and
-    // only render valid diagrams. This avoids mermaid emitting its own error
-    // artifact / popup and keeps a clean custom error UI (fix: mermaid popup).
-    void (async () => {
-      try {
-        const parseResult = await mermaid.parse(chart, {
-          suppressErrors: true,
-        });
-        if (id !== renderIdRef.current) return;
-
-        if (parseResult === false) {
-          setError("Invalid Mermaid diagram definition.");
-          setSvgContent(null);
-          return;
-        }
-
-        const { svg } = await mermaid.render(renderId, chart);
-        if (id !== renderIdRef.current) return;
+    // Render directly instead of pre-validating with mermaid.parse(). Render
+    // already parses and, because suppressErrorRendering is enabled, throws on
+    // invalid input. Skipping the separate parse avoids a redundant concurrent
+    // pass over mermaid's shared parser state (the source of intermittent
+    // "Invalid Mermaid diagram definition." failures).
+    void enqueueMermaid(() => {
+      if (cancelled || id !== renderIdRef.current) return Promise.resolve(null);
+      return mermaid.render(renderId, chart);
+    })
+      .then((result) => {
+        if (!result || cancelled || id !== renderIdRef.current) return;
+        const { svg } = result;
 
         // Belt-and-suspenders: some malformed diagrams still resolve with an
         // error-text SVG. Detect it and route to the clean error UI.
@@ -111,27 +119,32 @@ export default function MermaidRenderer({ chart, className = "" }: MermaidRender
           svg.includes("Syntax error in text");
 
         if (hasSyntaxError) {
-          // Extract the error message from the SVG
           const match = svg.match(
             /<text[^>]*class="error-text"[^>]*>([\s\S]*?)<\/text>/,
           );
-          const msg = match
-            ? match[1].trim()
-            : "Syntax error in diagram definition";
-          setError(msg);
+          setError(
+            match ? match[1].trim() : "Syntax error in diagram definition",
+          );
           setSvgContent(null);
         } else {
           setSvgContent(svg);
           setError(null);
         }
-      } catch (err: unknown) {
-        if (id === renderIdRef.current) {
-          const msg = err instanceof Error ? err.message : String(err);
-          setError(msg);
-          setSvgContent(null);
+      })
+      .catch((err: unknown) => {
+        if (cancelled || id !== renderIdRef.current) return;
+        // A failed render can leave its temporary container behind.
+        if (typeof document !== "undefined") {
+          document.getElementById(`d${renderId}`)?.remove();
         }
-      }
-    })();
+        const msg = err instanceof Error ? err.message : String(err);
+        setError(msg || "Invalid Mermaid diagram definition.");
+        setSvgContent(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [chart]);
 
   // ── Pan handlers (mouse) ──────────────────────────────────────────────

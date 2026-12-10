@@ -16,6 +16,7 @@ export enum CatalogApp {
   BunnyBookBuilder = "Bunny(1st): Book Builder",
   LemonCoder = "Lemon Coder",
   BunnyDeveloper = "Bunny Developer",
+  BunnyTools = "Bunny Tools",
   Catalog = "Catalog",
 }
 

@@ -1,0 +1,175 @@
+/* BTStyle.css — Bunny Tools module theme tokens (honey/amber + charcoal).
+   Imported once by src/app/modules/bunny-tools/layout.tsx.
+   Placement mirrors src/modules/bunny-dev/BDStyle.css (module root). */
+
+:root {
+  --bt-primary: #d97706;
+  --bt-primary-dark: #b45309;
+  --bt-primary-light: #fbbf24;
+  --bt-primary-hover: #b45309;
+  --bt-primary-strong: #92400e;
+  --bt-primary-soft: #fef3c7;
+  --bt-primary-soft-hover: #fde68a;
+  --bt-primary-border: #fcd34d;
+  --bt-on-primary: #2a2118;
+  --bt-color-primary: #d97706;
+  --bt-color-success: #16a34a;
+  --bt-color-warning: #d97706;
+  --bt-color-danger: #dc2626;
+  --bt-color-info: #0284c7;
+  --bt-color-gray: #78716c;
+  --bt-color-danger-hover: #b91c1c;
+  --bt-secondary: #92400e;
+  --bt-surface: #ffffff;
+  --bt-surface-dark: #1c1917;
+  --bt-surface-muted: #fbf7ef;
+  --bt-border: #ece2d0;
+  --bt-text: #2a2118;
+  --bt-text-muted: #8a7960;
+  --bt-danger: #dc2626;
+  --bt-success: #16a34a;
+  --bt-warning: #d97706;
+}
+
+.bt-glass-header {
+  background: rgba(255, 251, 245, 0.8);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(236, 226, 208, 0.9);
+}
+
+/* BTShell sidebar: charcoal gradient with a faint honey dot grid. */
+.bt-shell-sidebar {
+  background-color: #1c1917;
+  background-image:
+    radial-gradient(
+      circle at center,
+      rgba(251, 191, 36, 0.16) 1px,
+      transparent 1.5px
+    ),
+    linear-gradient(165deg, #3b2f22 0%, #241d16 55%, #1c1917 100%);
+  background-size:
+    18px 18px,
+    100% 100%;
+  background-position:
+    0 0,
+    0 0;
+}
+
+/* BTShell header: amber gradient with a soft glow + faint dot texture. */
+.bt-shell-header {
+  background-image:
+    radial-gradient(
+      140px 64px at 82% 50%,
+      rgba(255, 255, 255, 0.35),
+      transparent 70%
+    ),
+    radial-gradient(
+      circle at center,
+      rgba(42, 33, 24, 0.08) 1px,
+      transparent 1.5px
+    ),
+    linear-gradient(135deg, #fbbf24 0%, #f59e0b 60%, #d97706 100%);
+  background-size:
+    auto,
+    16px 16px,
+    100% 100%;
+  color: #2a2118;
+  box-shadow: 0 6px 20px -8px rgba(180, 83, 9, 0.45);
+}
+
+.bt-sidebar-transition {
+  transition:
+    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.3s ease,
+    width 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    border 0.3s ease;
+}
+
+.bt-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.bt-scroll::-webkit-scrollbar-thumb {
+  background: #d6c9b3;
+  border-radius: 10px;
+}
+
+.bt-scroll::-webkit-scrollbar-thumb:hover {
+  background: #b9a88c;
+}
+
+/* Diagram Builder surface: soft dot-grid behind rendered Mermaid. */
+.bt-diagram-surface {
+  background-color: var(--bt-surface);
+  background-image: radial-gradient(
+    circle,
+    rgba(138, 121, 96, 0.18) 1px,
+    transparent 1px
+  );
+  background-size: 18px 18px;
+  background-position: -1px -1px;
+  border: 1px solid var(--bt-border);
+  border-radius: 12px;
+  padding: 1rem;
+}
+
+/* Shared card/section shell for tool panels. */
+.bt-card {
+  background-color: var(--bt-surface);
+  border: 1px solid var(--bt-border);
+  border-radius: 12px;
+}
+
+.bt-card-header {
+  border-bottom: 1px solid var(--bt-border);
+  padding: 0.75rem 1rem;
+  font-weight: 600;
+  color: var(--bt-text);
+}
+
+.bt-card-body {
+  padding: 1rem;
+}
+
+/* Tool catalog card hover lift. */
+.bt-tool-card {
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.bt-tool-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px -16px rgba(146, 64, 14, 0.5);
+  border-color: var(--bt-primary-border);
+}
+
+/* Amber focus ring for inputs across the module. */
+.bt-focus:focus-visible {
+  outline: 2px solid var(--bt-primary);
+  outline-offset: 2px;
+}
+
+/* Loading shimmer for output placeholders. */
+@keyframes bt-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.bt-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    rgba(236, 226, 208, 0.4) 0%,
+    rgba(251, 191, 36, 0.18) 50%,
+    rgba(236, 226, 208, 0.4) 100%
+  );
+  background-size: 200% 100%;
+  animation: bt-shimmer 1.4s ease-in-out infinite;
+}
