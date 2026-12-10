@@ -47,6 +47,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   design: "Design",
   security: "Security",
   ai: "AI",
+  "ai-tools": "AI Tools",
   frontend: "Frontend",
   backend: "Backend",
 };
@@ -58,6 +59,7 @@ const CATEGORY_ORDER = [
   "design",
   "security",
   "ai",
+  "ai-tools",
   "frontend",
   "backend",
 ];
