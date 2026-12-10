@@ -164,8 +164,8 @@ the same-origin check.
 
 ## Environment variables
 
-`NEXT_PUBLIC_BUNNY_TOOLS_API_TOKEN` is inlined at build time (same pattern as
-Bunny Studio). It is sent by the client as the `x-bunny-tools-token` header and
+`NEXT_PUBLIC_BUNNY_STUDIO_API_TOKEN` (shared with Bunny Studio) is inlined at
+build time. It is sent by the client as the `x-bunny-tools-token` header and
 validated by `src/proxy.ts` for `/api/bunny-tools/*`. Because it is
 `NEXT_PUBLIC_*`, it must be present as a Docker build arg — see `Dockerfile`,
 `docker-compose.yml`, and `.env.example`.
