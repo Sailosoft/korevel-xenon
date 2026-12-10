@@ -7,6 +7,32 @@ import { CatalogApp, type CatalogRelease } from "./CatalogReleases.Interface";
 
 export const catalogReleases: CatalogRelease[] = [
   {
+    version: "v6.0.0",
+    title: "Version 6.0.0: Bunny Tools — 12 AI Generators with Agents, Skills, Variables & a Saved Library",
+    content: [
+      "BunnyTools: Added a new AI-assisted generation module at /modules/bunny-tools with its own honey/amber shell, persistent sidebar, header provider/model selector, favorites, and an internal tool catalog.",
+      "BunnyTools: Shipped 12 tools — Email, Diagram, Job Posting, Architecture, Mock Data, OCR, BrainStorm, RoadMap, Music & Poem, Mental Model, Doctor and Gamer — each backed by Helix generation with copy, download, and explicit save actions.",
+      "BunnyTools: Added reusable Agents, Skills, and Variables with full CRUD and AI drafting; variables support text, multiline, and CodeMirror code editors and are opt-in per run.",
+      "BunnyTools: Tools now return structured JSON rendered through per-tool custom layouts and a shared structured view, and saved runs reuse the same output views.",
+      "BunnyTools: Added a saved-output Library plus inline Saved menus in each tool's context bar, with search, filter, star, export, open, and delete.",
+      "BunnyTools: Added tool favorites persisted in uiPreferences (schema v2) with per-card stars and a header dropdown; the sidebar now persists its open state and only dismisses on mobile navigation.",
+      "BunnyTools: Added Architecture streaming chat and OCR image extraction API routes, guarded by the shared Bunny token and the same-origin proxy.",
+      "BunnyTools: Unified the API token with NEXT_PUBLIC_BUNNY_STUDIO_API_TOKEN (x-bunny-tools-token header) and extended src/proxy.ts to cover /api/bunny-tools/*.",
+      "Helix: JSON repair now escapes raw control characters and salvages truncated JSON documents (e.g. output-token cut-off) by closing open strings and containers and trimming to structural boundaries; parse errors report both the head and tail of the response.",
+      "Render: Mermaid rendering is serialized through a single queue and renders directly instead of pre-parsing, fixing intermittent \"Invalid Mermaid diagram definition\" failures caused by shared parser state.",
+      "Catalog: Added the AI Tools category and a Bunny Tools card linking to the new module.",
+      "System: next.config.ts supports a NEXT_DIST_DIR override for isolated builds."
+    ],
+    apps: [
+      CatalogApp.BunnyTools,
+      CatalogApp.Catalog
+    ],
+    dates: [
+      "2026-12-07",
+      "2026-12-11"
+    ]
+  },
+  {
     version: "v5.3.1",
     title: "Version 5.3.1: Spec Patch Engine, Diagram PNG Export, Mobile Speech & Helix Updates",
     content: [
