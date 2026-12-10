@@ -9,9 +9,13 @@ import { btBuildPrompt, btNormalizeToolError } from "../BTShared.Server";
 import {
   BT_MUSIC_POEM_SYSTEM,
   BT_MUSIC_POEM_TEMPLATE,
+  btMusicLengthBlock,
+  btMusicLengthTargets,
   type BTMusicPoemInput,
   type BTMusicPoemOutput,
 } from "./BTMusicPoem.Prompt";
+import { btClamp, BT_LIMITS } from "../../../btFunctions";
+import { btJoinPrompt } from "../../../btFunctions.prompt";
 
 const MUSIC_POEM_SCHEMA: HelixAISchemaOptions = {
   name: "bt_music_poem",
@@ -46,6 +50,13 @@ export async function btRunMusicPoem(
   }
 
   try {
+    const rawTargets = btMusicLengthTargets(input);
+    const targets = {
+      words: btClamp(rawTargets.words, 20, BT_LIMITS.customWordTarget),
+      sentencesPerSection: btClamp(rawTargets.sentencesPerSection, 1, 20),
+      sectionCount: btClamp(rawTargets.sectionCount, 1, BT_LIMITS.musicPoemSections),
+    };
+
     const { system, user } = btBuildPrompt({
       baseSystem: BT_MUSIC_POEM_SYSTEM,
       template: BT_MUSIC_POEM_TEMPLATE,
@@ -57,9 +68,10 @@ export async function btRunMusicPoem(
         constraints: input.constraints,
       },
       context,
-      extraBlock: input.existing.trim()
-        ? `## Existing Text\n\n${input.existing}`
-        : undefined,
+      extraBlock: btJoinPrompt(
+        btMusicLengthBlock(targets),
+        input.existing.trim() ? `## Existing Text\n\n${input.existing}` : undefined,
+      ),
     });
 
     const result = await btGenerateStructured({

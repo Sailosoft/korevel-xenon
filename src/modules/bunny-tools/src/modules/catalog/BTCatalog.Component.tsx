@@ -5,16 +5,18 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BookMarked, Search } from "lucide-react";
+import { ArrowRight, BookMarked, Search, Star } from "lucide-react";
 import {
   BT_TOOLS,
   BT_TOOL_CATEGORY_LABELS,
   BT_TOOL_CATEGORY_ORDER,
 } from "./BTCatalog.tools";
+import { useBTFavorites } from "../shell/BTFavorites";
 
 export function BTCatalogComponent() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("all");
+  const { isFavorite, toggle } = useBTFavorites();
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -99,11 +101,12 @@ export function BTCatalogComponent() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((tool) => {
             const Icon = tool.icon;
+            const favorite = isFavorite(tool.id);
             return (
               <Link
                 key={tool.id}
                 href={tool.route}
-                className="bt-tool-card bt-card group flex flex-col p-5"
+                className="bt-tool-card bt-card group relative flex flex-col p-5"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div
@@ -111,9 +114,30 @@ export function BTCatalogComponent() {
                   >
                     <Icon className="h-5 w-5" />
                   </div>
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
-                    {tool.mode.replace("-", " ")}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
+                      {tool.mode.replace("-", " ")}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        void toggle(tool.id);
+                      }}
+                      className="rounded-full p-1.5 text-[#b9a88c] transition-colors hover:bg-amber-50"
+                      aria-label={
+                        favorite ? "Remove from favorites" : "Add to favorites"
+                      }
+                      aria-pressed={favorite}
+                    >
+                      <Star
+                        className={`h-4 w-4 ${
+                          favorite ? "fill-amber-500 text-amber-500" : ""
+                        }`}
+                      />
+                    </button>
+                  </div>
                 </div>
                 <h2 className="mt-4 text-lg font-semibold text-[#2a2118]">
                   {tool.shortName}

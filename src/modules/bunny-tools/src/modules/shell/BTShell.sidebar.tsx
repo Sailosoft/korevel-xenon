@@ -19,6 +19,8 @@ export interface BTShellSidebarProps {
   sections: BTNavSection[];
   isOpen: boolean;
   onClose: () => void;
+  /** Called on nav link click; closes the drawer only on mobile. */
+  onNavigate?: () => void;
   profile?: BTShellProfile;
   storageKey?: string;
 }
@@ -29,6 +31,7 @@ export function BTShellSidebar({
   sections,
   isOpen,
   onClose,
+  onNavigate,
   profile,
   storageKey = "bt-shell-collapsed-sections",
 }: BTShellSidebarProps) {
@@ -121,7 +124,7 @@ export function BTShellSidebar({
                         <Link
                           key={item.href}
                           href={item.href}
-                          onClick={onClose}
+                          onClick={onNavigate}
                           className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors ${
                             isActive
                               ? "bg-amber-400/20 font-semibold text-amber-100 ring-1 ring-amber-400/30"

@@ -18,6 +18,7 @@ import type {
   BTArchitectureTemplate,
   BTSkill,
   BTToolPreference,
+  BTUiPreferences,
   BTVariable,
 } from "./types/BTTypes";
 
@@ -34,6 +35,9 @@ export class BTDatabase extends Dexie {
   // ── Tool configuration ──────────────────────────────────────────────────
   public architectureTemplates!: Table<BTArchitectureTemplate, string>;
   public toolPreferences!: Table<BTToolPreference, string>;
+
+  // ── UI preferences ──────────────────────────────────────────────────────
+  public uiPreferences!: Table<BTUiPreferences, string>;
 
   // ── Repositories ────────────────────────────────────────────────────────
   public agentsRepo: BTRepository<BTAgent>;
@@ -54,6 +58,7 @@ export class BTDatabase extends Dexie {
     this.variables = this.table("variables");
     this.architectureTemplates = this.table("architectureTemplates");
     this.toolPreferences = this.table("toolPreferences");
+    this.uiPreferences = this.table("uiPreferences");
 
     this.agentsRepo = new BTRepository(this.agents);
     this.skillsRepo = new BTRepository(this.skills);

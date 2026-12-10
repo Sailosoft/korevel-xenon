@@ -52,6 +52,54 @@ export const BT_DIAGRAM_DIRECTIONS: Array<{
   { value: "BT", label: "Bottom → top" },
 ];
 
+// Keywords that Mermaid's parsers treat as syntax rather than identifiers.
+// A node id equal to one of these (most notably "end", which closes a
+// flowchart subgraph) makes an otherwise valid diagram fail to parse, so such
+// ids are prefixed below.
+const MERMAID_RESERVED = new Set([
+  "end",
+  "graph",
+  "flowchart",
+  "subgraph",
+  "direction",
+  "class",
+  "classdef",
+  "click",
+  "style",
+  "linkstyle",
+  "default",
+  "note",
+  "state",
+  "participant",
+  "actor",
+  "title",
+  "loop",
+  "alt",
+  "else",
+  "opt",
+  "par",
+  "and",
+  "rect",
+  "critical",
+  "break",
+  "box",
+  "activate",
+  "deactivate",
+  "autonumber",
+  "hide",
+  "left",
+  "right",
+  "of",
+  "as",
+  "call",
+  "callback",
+  "href",
+  "interpolate",
+  "shape",
+  "accTitle",
+  "accDescr",
+]);
+
 /** Mermaid-safe identifier. */
 export function btDiagramId(raw: string, fallback: string): string {
   const cleaned = raw
@@ -59,12 +107,43 @@ export function btDiagramId(raw: string, fallback: string): string {
     .replace(/[^a-zA-Z0-9_]+/g, "_")
     .replace(/^_+|_+$/g, "");
   if (!cleaned) return fallback;
-  return /^[0-9]/.test(cleaned) ? `n_${cleaned}` : cleaned;
+  const candidate = /^[0-9]/.test(cleaned) ? `n_${cleaned}` : cleaned;
+  return MERMAID_RESERVED.has(candidate.toLowerCase())
+    ? `n_${candidate}`
+    : candidate;
 }
 
-/** Escape text used inside Mermaid labels. */
-function mermaidText(raw: string): string {
-  return raw.replace(/"/g, "'").replace(/\n+/g, " ").trim();
+/** Collapse control characters and whitespace into a single line. */
+function mermaidText(raw: unknown): string {
+  return String(raw ?? "")
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Text safe inside a double-quoted Mermaid label: "..." */
+function quotedText(raw: unknown, fallback: string): string {
+  return (mermaidText(raw) || fallback).replace(/"/g, "'");
+}
+
+/** Text safe in unquoted positions (edge labels, aliases, messages). */
+function plainText(raw: unknown): string {
+  return mermaidText(raw).replace(/[;|]/g, "-");
+}
+
+/**
+ * Text safe as a mindmap node. Mindmap treats brackets/braces as shape
+ * syntax, so they are flattened to spaces to avoid accidental shapes or
+ * parse errors.
+ */
+function mindmapText(raw: unknown, fallback: string): string {
+  return (
+    mermaidText(raw)
+      .replace(/[()[\]{}]/g, " ")
+      .replace(/\s+/g, " ")
+      .replace(/^::/, "")
+      .trim() || fallback
+  );
 }
 
 /** Translate a structured diagram config to Mermaid source. */
@@ -72,22 +151,33 @@ export function btToMermaid(config: BTDiagramConfig): string {
   const nodes = config.nodes ?? [];
   const edges = config.edges ?? [];
   const idMap = new Map<string, string>();
+  const usedIds = new Set<string>();
   nodes.forEach((node, index) => {
-    idMap.set(node.id, btDiagramId(node.id, `n${index + 1}`));
+    if (idMap.has(node.id)) return;
+    const base = btDiagramId(node.id, `n${index + 1}`);
+    let id = base;
+    let suffix = 2;
+    while (usedIds.has(id)) id = `${base}_${suffix++}`;
+    usedIds.add(id);
+    idMap.set(node.id, id);
   });
 
   const resolve = (id: string) => idMap.get(id) ?? btDiagramId(id, "node");
-  const title = config.title?.trim();
+  const title = mermaidText(config.title);
+  // State diagrams only accept TB/BT/RL/LR — "TD" is not valid there and
+  // would otherwise abort the whole render.
+  const stateDirection = config.direction === "TD" ? "TB" : config.direction;
 
   switch (config.type) {
     case "sequence": {
       const lines = ["sequenceDiagram"];
-      if (title) lines.push(`  title ${mermaidText(title)}`);
+      if (title) lines.push(`  title ${title}`);
       for (const node of nodes) {
-        lines.push(`  participant ${resolve(node.id)} as ${mermaidText(node.label)}`);
+        lines.push(`  participant ${resolve(node.id)} as ${quotedText(node.label, node.id)}`);
       }
       for (const edge of edges) {
-        const label = edge.label ? `: ${mermaidText(edge.label)}` : "";
+        const text = plainText(edge.label);
+        const label = text ? `: ${text}` : "";
         lines.push(`  ${resolve(edge.source)}->>${resolve(edge.target)}${label}`);
       }
       return lines.join("\n");
@@ -96,10 +186,11 @@ export function btToMermaid(config: BTDiagramConfig): string {
     case "class": {
       const lines = ["classDiagram"];
       for (const node of nodes) {
-        lines.push(`  class ${resolve(node.id)}["${mermaidText(node.label)}"]`);
+        lines.push(`  class ${resolve(node.id)}["${quotedText(node.label, node.id)}"]`);
       }
       for (const edge of edges) {
-        const label = edge.label ? ` : ${mermaidText(edge.label)}` : "";
+        const text = plainText(edge.label);
+        const label = text ? ` : ${text}` : "";
         lines.push(`  ${resolve(edge.source)} --> ${resolve(edge.target)}${label}`);
       }
       return lines.join("\n");
@@ -111,28 +202,29 @@ export function btToMermaid(config: BTDiagramConfig): string {
         lines.push(`  ${resolve(node.id)} { string value }`);
       }
       for (const edge of edges) {
-        const label = mermaidText(edge.label ?? "relates");
+        const label = quotedText(edge.label ?? "relates", "relates");
         lines.push(`  ${resolve(edge.source)} ||--o{ ${resolve(edge.target)} : "${label}"`);
       }
       return lines.join("\n");
     }
 
     case "state": {
-      const lines = ["stateDiagram-v2", `  direction ${config.direction}`];
+      const lines = ["stateDiagram-v2", `  direction ${stateDirection}`];
       for (const node of nodes) {
-        lines.push(`  state "${mermaidText(node.label)}" as ${resolve(node.id)}`);
+        lines.push(`  state "${quotedText(node.label, node.id)}" as ${resolve(node.id)}`);
       }
       for (const edge of edges) {
-        const label = edge.label ? ` : ${mermaidText(edge.label)}` : "";
+        const text = plainText(edge.label);
+        const label = text ? ` : ${text}` : "";
         lines.push(`  ${resolve(edge.source)} --> ${resolve(edge.target)}${label}`);
       }
       return lines.join("\n");
     }
 
     case "mindmap": {
-      const lines = ["mindmap", `  root((${mermaidText(title || "Diagram")}))`];
+      const lines = ["mindmap", `  root((${mindmapText(title, "Diagram")}))`];
       for (const node of nodes) {
-        lines.push(`    ${mermaidText(node.label)}`);
+        lines.push(`    ${mindmapText(node.label, node.id)}`);
       }
       return lines.join("\n");
     }
@@ -140,10 +232,10 @@ export function btToMermaid(config: BTDiagramConfig): string {
     case "flowchart":
     default: {
       const lines = [`flowchart ${config.direction}`];
-      if (title) lines.push(`  %% ${mermaidText(title)}`);
+      if (title) lines.push(`  %% ${title}`);
       for (const node of nodes) {
         const id = resolve(node.id);
-        const label = mermaidText(node.label);
+        const label = quotedText(node.label, node.id);
         switch ((node.kind ?? "").toLowerCase()) {
           case "decision":
           case "choice":
@@ -166,7 +258,8 @@ export function btToMermaid(config: BTDiagramConfig): string {
         }
       }
       for (const edge of edges) {
-        const label = edge.label ? `|${mermaidText(edge.label)}| ` : " ";
+        const text = plainText(edge.label);
+        const label = text ? `|${text}| ` : " ";
         lines.push(`  ${resolve(edge.source)} -->${label}${resolve(edge.target)}`);
       }
       return lines.join("\n");

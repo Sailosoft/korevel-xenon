@@ -9,7 +9,6 @@ import { BT_LIMITS, btErrorMessage } from "../../../btFunctions";
 import { useBTToolContext } from "../../shared/BTToolContext.Hooks";
 import { BTToolContextBar } from "../../shared/BTToolContextBar";
 import { BTToolLayout } from "../../shared/BTToolLayout";
-import { BTOutputView } from "../../shared/BTOutputView";
 import { BTSaveBar } from "../../shared/BTSaveBar";
 import { BTField, BTRunButton, BTTextArea } from "../../shared/BTForm";
 import {
@@ -18,6 +17,7 @@ import {
   type BTJobPostingOutput,
 } from "./BTJobPosting.Prompt";
 import { btRunJobPosting } from "./BTJobPosting.Server";
+import { BTJobPostingOutputView } from "./BTJobPosting.Output";
 
 const TOOL = btGetTool("job-posting")!;
 
@@ -126,7 +126,15 @@ export function BTJobPostingComponent() {
           </div>
         </>
       }
-      output={<BTOutputView output={output} contentType="markdown" />}
+      output={
+        output ? (
+          <BTJobPostingOutputView output={output} />
+        ) : (
+          <div className="flex min-h-48 items-center justify-center p-6 text-sm text-[#8a7960]">
+            Run the tool to see output here.
+          </div>
+        )
+      }
       saveBar={
         output ? (
           <BTSaveBar

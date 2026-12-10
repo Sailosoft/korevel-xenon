@@ -1,11 +1,14 @@
 "use client";
 
-// BTShell.header.tsx — sticky honey/amber header with sidebar toggle, brand,
-// live provider/model badge, and a link back to the global catalog.
+// BTShell.header.tsx — sticky honey/amber header with sidebar toggle, a brand
+// that links back to all bunny tools, the provider/model dropdown, favorites,
+// and a link to the global catalog.
 
 import Link from "next/link";
 import { Menu, Sparkles, LayoutGrid } from "lucide-react";
 import type { BTShellTheme } from "./BTShell.config";
+import BTAIProviderMenu from "../settings/BTAIProviderMenu";
+import BTFavoritesMenu from "./BTFavoritesMenu";
 import { useBTAISettings } from "../settings/BTAISettings.Context";
 
 export interface BTShellHeaderProps {
@@ -34,23 +37,31 @@ export function BTShellHeader({
         >
           <Menu className="h-5 w-5" />
         </button>
-        <div className="flex items-center gap-2.5">
+        <Link
+          href="/modules/bunny-tools"
+          className="flex min-w-0 items-center gap-2.5"
+          title="All bunny tools"
+        >
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/25 ring-1 ring-white/40">
             <Sparkles className="h-5 w-5 text-[#2a2118]" />
           </div>
           <span className="truncate text-lg font-bold tracking-wide text-[#2a2118]">
             {title}
           </span>
-        </div>
+        </Link>
       </div>
 
       <div className="flex items-center gap-2">
+        <div className="hidden md:block">
+          <BTAIProviderMenu />
+        </div>
         <span
-          className="hidden max-w-[260px] truncate rounded-full bg-white/25 px-3 py-1.5 text-xs font-medium text-[#4a3720] sm:block"
+          className="max-w-[120px] truncate rounded-full bg-white/25 px-2.5 py-1 text-[11px] font-medium text-[#4a3720] md:hidden"
           title={`${aiConfig.provider} / ${aiConfig.model}`}
         >
-          {aiConfig.provider} · {aiConfig.model}
+          {aiConfig.provider}
         </span>
+        <BTFavoritesMenu />
         <Link
           href="/"
           className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium ${theme.headerBtn}`}

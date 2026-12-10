@@ -1,14 +1,15 @@
 "use client";
 
-// BTEmail.Component.tsx — Email rewriter tool.
+// BTEmail.Component.tsx — Email rewriter with standard / structured / tones
+// output modes, optional context, a plain-text toggle, and refinement re-runs.
 
 import { useState } from "react";
+import { Wand2 } from "lucide-react";
 import { btGetTool } from "../../catalog/BTCatalog.tools";
 import { BT_LIMITS, btErrorMessage } from "../../../btFunctions";
 import { useBTToolContext } from "../../shared/BTToolContext.Hooks";
 import { BTToolContextBar } from "../../shared/BTToolContextBar";
 import { BTToolLayout } from "../../shared/BTToolLayout";
-import { BTOutputView } from "../../shared/BTOutputView";
 import { BTSaveBar } from "../../shared/BTSaveBar";
 import {
   BTButton,
@@ -19,14 +20,27 @@ import {
   BTTextInput,
 } from "../../shared/BTForm";
 import {
+  BT_EMAIL_CONTEXT_TYPES,
   BT_EMAIL_TEMPLATE,
   type BTEmailInput,
-  type BTEmailOutput,
+  type BTEmailOutputMode,
+  type BTEmailResult,
 } from "./BTEmail.Prompt";
 import { btRunEmail } from "./BTEmail.Server";
+import { BTEmailOutput, btStripMarkdown } from "./BTEmail.Output";
 
 const TOOL = btGetTool("email")!;
-const KNOWN_VALUES = ["draft", "audience", "tone", "length", "mustInclude"];
+const KNOWN_VALUES = [
+  "draft",
+  "audience",
+  "tone",
+  "length",
+  "mustInclude",
+  "context",
+  "contextType",
+  "outputMode",
+  "refinement",
+];
 
 const EMPTY: BTEmailInput = {
   draft: "",
@@ -34,12 +48,44 @@ const EMPTY: BTEmailInput = {
   tone: "professional",
   length: "concise",
   mustInclude: "",
+  contextType: "none",
+  context: "",
+  outputMode: "standard",
+  plainText: false,
+  refinement: "",
 };
+
+function btEmailSavePayload(
+  result: BTEmailResult,
+  plainText: boolean,
+): { output: Record<string, unknown> | string; contentType: "text" | "json" } {
+  if (result.mode === "standard") {
+    return { output: result.text, contentType: "text" };
+  }
+  if (result.mode === "structured" && plainText) {
+    const body = btStripMarkdown(result.body);
+    return {
+      output: result.subject ? `${result.subject}\n\n${body}` : body,
+      contentType: "text",
+    };
+  }
+  return {
+    output: result as unknown as Record<string, unknown>,
+    contentType: "json",
+  };
+}
+
+function btEmailTitle(result: BTEmailResult): string | undefined {
+  if (result.mode === "structured") return result.subject || undefined;
+  if (result.mode === "tones") return result.options[0]?.subject || undefined;
+  return undefined;
+}
 
 export function BTEmailComponent() {
   const [input, setInput] = useState<BTEmailInput>(EMPTY);
-  const [output, setOutput] = useState<BTEmailOutput | null>(null);
+  const [output, setOutput] = useState<BTEmailResult | null>(null);
   const [running, setRunning] = useState(false);
+  const [refining, setRefining] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ctx = useBTToolContext(TOOL, BT_EMAIL_TEMPLATE, KNOWN_VALUES);
 
@@ -58,6 +104,22 @@ export function BTEmailComponent() {
       setRunning(false);
     }
   };
+
+  const refine = async () => {
+    if (!output || !input.refinement?.trim()) return;
+    setRefining(true);
+    setError(null);
+    try {
+      const result = await btRunEmail(input, ctx.context, output);
+      setOutput(result);
+    } catch (runError) {
+      setError(btErrorMessage(runError));
+    } finally {
+      setRefining(false);
+    }
+  };
+
+  const save = output ? btEmailSavePayload(output, input.plainText) : null;
 
   return (
     <BTToolLayout
@@ -80,10 +142,52 @@ export function BTEmailComponent() {
               value={input.draft}
               onChange={(event) => set({ draft: event.target.value })}
               maxLength={BT_LIMITS.textField}
-              className="min-h-56"
+              className="min-h-48"
               placeholder="Paste the email you want to improve…"
             />
           </BTField>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <BTField label="Context type">
+              <BTSelect
+                value={input.contextType}
+                onChange={(event) => set({ contextType: event.target.value })}
+                options={BT_EMAIL_CONTEXT_TYPES.map((item) => ({
+                  value: item.value,
+                  label: item.label,
+                }))}
+              />
+            </BTField>
+            <BTField label="Output mode">
+              <BTSelect
+                value={input.outputMode}
+                onChange={(event) =>
+                  set({ outputMode: event.target.value as BTEmailOutputMode })
+                }
+                options={[
+                  { value: "standard", label: "Standard (plain AI reply)" },
+                  { value: "structured", label: "Structured (final + explanation)" },
+                  { value: "tones", label: "Tone options (pick one)" },
+                ]}
+              />
+            </BTField>
+          </div>
+
+          {input.contextType !== "none" && (
+            <BTField
+              label="Context"
+              hint="Conversation, background, or the idea behind the email."
+            >
+              <BTTextArea
+                value={input.context}
+                onChange={(event) => set({ context: event.target.value })}
+                maxLength={BT_LIMITS.textField}
+                className="min-h-24"
+                placeholder="Paste the thread or describe the situation…"
+              />
+            </BTField>
+          )}
+
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <BTField label="Audience">
               <BTTextInput
@@ -126,6 +230,44 @@ export function BTEmailComponent() {
               />
             </BTField>
           </div>
+
+          <label className="flex items-center gap-2 text-xs font-medium text-[#5a4630]">
+            <input
+              type="checkbox"
+              checked={input.plainText}
+              onChange={(event) => set({ plainText: event.target.checked })}
+              className="accent-amber-500"
+            />
+            Plain text — render and copy without markdown
+          </label>
+
+          <BTField
+            label="Refinement instructions"
+            hint="Applied to the last result instead of starting over."
+          >
+            <div className="flex flex-col gap-2">
+              <BTTextArea
+                value={input.refinement ?? ""}
+                onChange={(event) => set({ refinement: event.target.value })}
+                maxLength={BT_LIMITS.textField}
+                className="min-h-20"
+                placeholder="e.g. shorten the second paragraph and add a clear ask"
+              />
+              <div className="flex justify-end">
+                <BTButton
+                  variant="secondary"
+                  onClick={refine}
+                  disabled={
+                    !output || refining || !input.refinement?.trim()
+                  }
+                >
+                  <Wand2 className={`h-3.5 w-3.5 ${refining ? "animate-pulse" : ""}`} />
+                  {refining ? "Refining…" : "Refine result"}
+                </BTButton>
+              </div>
+            </div>
+          </BTField>
+
           <div className="flex justify-end">
             <BTRunButton
               running={running}
@@ -137,37 +279,29 @@ export function BTEmailComponent() {
         </>
       }
       output={
-        <BTOutputView output={output} contentType="markdown" />
+        output ? (
+          <BTEmailOutput result={output} plainText={input.plainText} />
+        ) : (
+          <div className="flex min-h-48 items-center justify-center p-6 text-sm text-[#8a7960]">
+            Run the tool to see output here.
+          </div>
+        )
       }
       saveBar={
-        output ? (
+        output && save ? (
           <BTSaveBar
             tool={TOOL}
-            title={output.subject}
+            title={btEmailTitle(output)}
             input={input as unknown as Record<string, unknown>}
-            output={output as unknown as Record<string, unknown>}
-            contentType="markdown"
+            output={save.output}
+            contentType={save.contentType}
             context={ctx.context}
             agentId={ctx.agentId}
             skillIds={ctx.skillIds}
           />
         ) : null
       }
-    >
-      {output && (
-        <div className="mt-2 flex flex-wrap gap-2">
-          <BTButton
-            variant="secondary"
-            onClick={() => set({ draft: output.body })}
-          >
-            Use rewritten body as draft
-          </BTButton>
-          {output.notes && (
-            <span className="text-xs text-[#8a7960]">{output.notes}</span>
-          )}
-        </div>
-      )}
-    </BTToolLayout>
+    />
   );
 }
 

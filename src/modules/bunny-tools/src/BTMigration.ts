@@ -38,4 +38,11 @@ export function configureBTMigrations(db: Dexie): void {
     architectureTemplates: "id, name, createdAt",
     toolPreferences: "id, toolId, createdAt",
   });
+
+  // ── Version 2 — UI preferences (favorites) ───────────────────────────────
+  // Favorites live in their own table (not `advancedSettings`) because the
+  // temperature write fully replaces that row.
+  db.version(2).stores({
+    uiPreferences: "key",
+  });
 }

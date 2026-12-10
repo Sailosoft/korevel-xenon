@@ -8,7 +8,6 @@ import { BT_LIMITS, btErrorMessage } from "../../../btFunctions";
 import { useBTToolContext } from "../../shared/BTToolContext.Hooks";
 import { BTToolContextBar } from "../../shared/BTToolContextBar";
 import { BTToolLayout } from "../../shared/BTToolLayout";
-import { BTOutputView } from "../../shared/BTOutputView";
 import { BTSaveBar } from "../../shared/BTSaveBar";
 import {
   BTField,
@@ -22,6 +21,7 @@ import {
   type BTBrainStormOutput,
 } from "./BTBrainStorm.Prompt";
 import { btRunBrainStorm } from "./BTBrainStorm.Server";
+import { BTBrainStormOutputView } from "./BTBrainStorm.Output";
 
 const TOOL = btGetTool("brainstorm")!;
 const KNOWN_VALUES = ["topic", "constraints", "ideaCount"];
@@ -112,7 +112,15 @@ export function BTBrainStormComponent() {
           </div>
         </>
       }
-      output={<BTOutputView output={output} contentType="markdown" />}
+      output={
+        output ? (
+          <BTBrainStormOutputView output={output} />
+        ) : (
+          <div className="flex min-h-48 items-center justify-center p-6 text-sm text-[#8a7960]">
+            Run the tool to see output here.
+          </div>
+        )
+      }
       saveBar={
         output ? (
           <BTSaveBar

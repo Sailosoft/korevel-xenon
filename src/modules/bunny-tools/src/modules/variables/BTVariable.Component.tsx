@@ -9,7 +9,7 @@ import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Eye, EyeOff, Plus, Trash2, Variable, Wand2, X } from "lucide-react";
 import { btDB } from "../../BTDatabase";
-import type { BTVariable } from "../../types/BTTypes";
+import type { BTVariable, BTVariableType } from "../../types/BTTypes";
 import { btSuggestVariables } from "../generation/BTGeneration.Server";
 import { useBTAISettings } from "../settings/BTAISettings.Context";
 import {
@@ -20,15 +20,21 @@ import {
 import {
   BTButton,
   BTField,
+  BTSelect,
   BTTextArea,
   BTTextInput,
 } from "../shared/BTForm";
+import {
+  BTVariableCodeEditor,
+  type BTCodeLanguage,
+} from "../shared/BTVariableCodeEditor";
 
 interface VariableFormState {
   name: string;
   description: string;
   value: string;
   secret: boolean;
+  type: BTVariableType;
 }
 
 const EMPTY_FORM: VariableFormState = {
@@ -36,6 +42,7 @@ const EMPTY_FORM: VariableFormState = {
   description: "",
   value: "",
   secret: false,
+  type: "text",
 };
 
 export function BTVariableComponent() {
@@ -53,6 +60,7 @@ export function BTVariableComponent() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
+  const [codeLanguage, setCodeLanguage] = useState<BTCodeLanguage>("json");
 
   const reset = () => {
     setEditingId(null);
@@ -67,6 +75,7 @@ export function BTVariableComponent() {
       description: variable.description ?? "",
       value: variable.value,
       secret: Boolean(variable.secret),
+      type: variable.type ?? "text",
     });
     setError(null);
   };
@@ -118,6 +127,7 @@ export function BTVariableComponent() {
         description: form.description.trim() || undefined,
         value: form.value,
         secret: form.secret || undefined,
+        type: form.type,
       };
       if (editingId) {
         await btDB.variablesRepo.update(editingId, payload);
@@ -349,14 +359,75 @@ export function BTVariableComponent() {
               />
             </BTField>
 
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <BTField label="Type" hint="Editor used for this value.">
+                <BTSelect
+                  value={form.type}
+                  onChange={(event) =>
+                    setForm((previous) => ({
+                      ...previous,
+                      type: event.target.value as BTVariableType,
+                    }))
+                  }
+                  options={[
+                    { value: "text", label: "Text" },
+                    { value: "textarea", label: "Long text" },
+                    { value: "code", label: "Code" },
+                  ]}
+                />
+              </BTField>
+              {form.type === "code" && (
+                <BTField label="Code language">
+                  <BTSelect
+                    value={codeLanguage}
+                    onChange={(event) =>
+                      setCodeLanguage(event.target.value as BTCodeLanguage)
+                    }
+                    options={[
+                      { value: "json", label: "JSON" },
+                      { value: "yaml", label: "YAML" },
+                      { value: "javascript", label: "JavaScript" },
+                      { value: "text", label: "Plain text" },
+                    ]}
+                  />
+                </BTField>
+              )}
+            </div>
+
             <BTField label="Value" required>
-              <BTTextArea
-                value={form.value}
-                onChange={(event) =>
-                  setForm((previous) => ({ ...previous, value: event.target.value }))
-                }
-                className="min-h-24"
-              />
+              {form.type === "text" && (
+                <BTTextInput
+                  value={form.value}
+                  onChange={(event) =>
+                    setForm((previous) => ({
+                      ...previous,
+                      value: event.target.value,
+                    }))
+                  }
+                />
+              )}
+              {form.type === "textarea" && (
+                <BTTextArea
+                  value={form.value}
+                  onChange={(event) =>
+                    setForm((previous) => ({
+                      ...previous,
+                      value: event.target.value,
+                    }))
+                  }
+                  className="min-h-24"
+                />
+              )}
+              {form.type === "code" && (
+                <BTVariableCodeEditor
+                  value={form.value}
+                  onChange={(next) =>
+                    setForm((previous) => ({ ...previous, value: next }))
+                  }
+                  language={codeLanguage}
+                  height={200}
+                />
+              )}
             </BTField>
 
             <label className="flex items-center gap-2 text-xs text-[#5a4630]">

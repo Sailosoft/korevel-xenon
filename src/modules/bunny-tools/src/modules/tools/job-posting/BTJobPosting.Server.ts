@@ -9,6 +9,8 @@ import { btBuildPrompt, btNormalizeToolError } from "../BTShared.Server";
 import {
   BT_JOB_POSTING_SYSTEM,
   BT_JOB_POSTING_TEMPLATE,
+  btJobPostingSections,
+  type BTJobPostingAnalysis,
   type BTJobPostingInput,
   type BTJobPostingOutput,
 } from "./BTJobPosting.Prompt";
@@ -79,7 +81,7 @@ function toArray(value: unknown): string[] {
     : [];
 }
 
-function normalize(result: Record<string, unknown>): BTJobPostingOutput {
+function normalize(result: Record<string, unknown>): BTJobPostingAnalysis {
   return {
     coreMission: typeof result.coreMission === "string" ? result.coreMission : "",
     frequencyAndWeighting: Array.isArray(result.frequencyAndWeighting)
@@ -138,7 +140,12 @@ export async function btRunJobPosting(
       maxToken: 6000,
     });
 
-    return normalize(result);
+    const analysis = normalize(result);
+    const output: BTJobPostingOutput = {
+      ...analysis,
+      sections: btJobPostingSections(analysis),
+    };
+    return output;
   } catch (error) {
     throw btNormalizeToolError("job-posting", error);
   }

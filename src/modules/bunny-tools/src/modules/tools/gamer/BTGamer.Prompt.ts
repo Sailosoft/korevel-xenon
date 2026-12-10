@@ -6,6 +6,7 @@ export interface BTGamerInput {
   audience: string;
   constraints: string;
   scope: string;
+  ideaCount: number;
 }
 
 export interface BTGamerStage {
@@ -13,24 +14,35 @@ export interface BTGamerStage {
   description: string;
 }
 
-export interface BTGamerOutput {
-  concept: string;
-  coreLoop: string;
-  mechanics: string[];
-  progression: BTGamerStage[];
-  contentPlan: string[];
-  mvp: string[];
-  risks: string[];
+/** A named mechanic / MVP item / risk with a short description. */
+export interface BTGamerDetail {
+  name: string;
+  description: string;
 }
 
-export const BT_GAMER_SYSTEM = `You are a game designer who ships. Turn a rough concept into a coherent game design: unique hook, core loop, mechanics, progression, content plan, a brutally scoped MVP, and risks. Prefer depth in a small loop over a feature list. Be concrete about player verbs and feedback.`;
+export interface BTGamerIdeaConcept {
+  concept: string;
+  coreLoop: string;
+  mechanics: BTGamerDetail[];
+  progression: BTGamerStage[];
+  contentPlan: string[];
+  mvp: BTGamerDetail[];
+  risks: BTGamerDetail[];
+}
 
-export const BT_GAMER_TEMPLATE = `Design a game concept.
+export interface BTGamerOutput {
+  ideas: BTGamerIdeaConcept[];
+}
+
+export const BT_GAMER_SYSTEM = `You are a game designer who ships. Turn a rough concept into coherent game designs: a unique hook, core loop, mechanics, progression, content plan, a brutally scoped MVP, and risks. Prefer depth in a small loop over a feature list. Be concrete about player verbs and feedback. When asked for multiple ideas, make them genuinely distinct rather than variations on one concept.`;
+
+export const BT_GAMER_TEMPLATE = `Design game concepts.
 
 Genre: {{genre}}
 Theme: {{theme}}
 Audience: {{audience}}
 Constraints: {{constraints}}
 Desired scope: {{scope}}
+Idea count: {{ideaCount}}
 
-Return the concept, core loop, mechanics, progression stages, content plan, MVP, and risks.`;
+Return {{ideaCount}} distinct concept(s). For each, include the concept, core loop, mechanics, progression stages, content plan, MVP, and risks. Give every mechanic, MVP item, and risk a short name plus a one-sentence description.`;

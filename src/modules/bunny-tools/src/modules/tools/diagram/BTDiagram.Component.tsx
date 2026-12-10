@@ -3,11 +3,12 @@
 // BTDiagram.Component.tsx — description → structured config → live Mermaid.
 
 import { useMemo, useState } from "react";
-import { FileJson } from "lucide-react";
+import { FileImage, FileJson } from "lucide-react";
 import { btGetTool } from "../../catalog/BTCatalog.tools";
-import { BT_LIMITS, btErrorMessage } from "../../../btFunctions";
+import { BT_LIMITS, btErrorMessage, btSlugify } from "../../../btFunctions";
 import {
   btDownloadJson,
+  btDownloadText,
   btExportFilename,
 } from "../../../btFunctions.export";
 import { useBTToolContext } from "../../shared/BTToolContext.Hooks";
@@ -47,6 +48,7 @@ export function BTDiagramComponent() {
   const [input, setInput] = useState<BTDiagramInput>(EMPTY);
   const [config, setConfig] = useState<BTDiagramConfig | null>(null);
   const [running, setRunning] = useState(false);
+  const [downloadingSvg, setDownloadingSvg] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ctx = useBTToolContext(TOOL, BT_DIAGRAM_TEMPLATE, KNOWN_VALUES);
 
@@ -62,6 +64,37 @@ export function BTDiagramComponent() {
       setError(btErrorMessage(runError));
     } finally {
       setRunning(false);
+    }
+  };
+
+  const downloadSvg = async () => {
+    if (!config || !mermaid) return;
+    setDownloadingSvg(true);
+    setError(null);
+    const renderId = `bt-svg-export-${Date.now()}`;
+    try {
+      const mermaidModule = await import("mermaid");
+      const mermaidLib = mermaidModule.default;
+      mermaidLib.initialize({
+        startOnLoad: false,
+        theme: "default",
+        securityLevel: "loose",
+        suppressErrorRendering: true,
+      });
+      const { svg } = await mermaidLib.render(renderId, mermaid);
+      if (!svg || svg.includes('class="error-text"')) {
+        throw new Error("The diagram could not be exported to SVG.");
+      }
+      btDownloadText(
+        `${btSlugify(config.title || "diagram")}.svg`,
+        svg,
+        "image/svg+xml;charset=utf-8",
+      );
+    } catch (svgError) {
+      setError(btErrorMessage(svgError));
+    } finally {
+      document.getElementById(`d${renderId}`)?.remove();
+      setDownloadingSvg(false);
     }
   };
 
@@ -147,17 +180,27 @@ export function BTDiagramComponent() {
               {config.nodes.length} node(s) · {config.edges.length} edge(s) ·{" "}
               {config.type} · {config.direction}
             </span>
-            <BTButton
-              variant="secondary"
-              onClick={() =>
-                btDownloadJson(
-                  btExportFilename(config.title || "diagram", "json"),
-                  config,
-                )
-              }
-            >
-              <FileJson className="h-3.5 w-3.5" /> JSON
-            </BTButton>
+            <div className="flex items-center gap-1.5">
+              <BTButton
+                variant="secondary"
+                onClick={downloadSvg}
+                disabled={downloadingSvg || !mermaid}
+              >
+                <FileImage className="h-3.5 w-3.5" />
+                {downloadingSvg ? "SVG…" : "SVG"}
+              </BTButton>
+              <BTButton
+                variant="secondary"
+                onClick={() =>
+                  btDownloadJson(
+                    btExportFilename(config.title || "diagram", "json"),
+                    config,
+                  )
+                }
+              >
+                <FileJson className="h-3.5 w-3.5" /> JSON
+              </BTButton>
+            </div>
           </div>
         ) : null
       }

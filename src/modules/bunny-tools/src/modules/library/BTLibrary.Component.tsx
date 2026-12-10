@@ -27,7 +27,7 @@ import {
   btExportFormat,
 } from "../../btFunctions.export";
 import { btErrorMessage } from "../../btFunctions";
-import { BTOutputView } from "../shared/BTOutputView";
+import { BTSavedOutputView } from "../shared/BTSavedOutputView";
 
 export function BTLibraryComponent() {
   const runs = useLiveQuery(
@@ -221,11 +221,7 @@ export function BTLibraryComponent() {
               </button>
             </div>
             <div className="bt-scroll flex-1 overflow-auto p-4">
-              <BTOutputView
-                output={selected.output}
-                contentType={selected.contentType}
-                emptyMessage="This saved run has no output."
-              />
+              <BTSavedOutputView run={selected} />
             </div>
             <div className="flex justify-end gap-2 border-t border-[#ece2d0] px-4 py-3">
               <button

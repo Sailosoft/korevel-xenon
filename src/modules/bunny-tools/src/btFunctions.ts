@@ -128,7 +128,15 @@ export const BT_LIMITS = {
   brainstormIdeas: 30,
   roadmapPhases: 12,
   mockDataRows: 200,
+  gamerIdeas: 5,
+  musicPoemSections: 12,
+  customWordTarget: 2000,
 } as const;
+
+/** Build a Google search URL for a term (used by RoadMap chips). */
+export function btGoogleSearchUrl(query: string): string {
+  return `https://www.google.com/search?q=${encodeURIComponent(query)}`;
+}
 
 // ── Error normalization ────────────────────────────────────────────────────
 

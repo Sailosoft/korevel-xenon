@@ -9,6 +9,7 @@ import { btBuildPrompt, btNormalizeToolError } from "../BTShared.Server";
 import {
   BT_ARCHITECTURE_SYSTEM,
   BT_ARCHITECTURE_TEMPLATE,
+  btLengthWordsLabel,
   type BTArchitectureInput,
   type BTArchitectureOutput,
 } from "./BTArchitecture.Prompt";
@@ -101,7 +102,14 @@ export async function btRunArchitecture(
     .slice(0, BT_LIMITS.architectureFields);
 
   const fieldsBlock = fields
-    .map((field) => `### ${field.label}\n${field.value.trim() || "(derive this)"}`)
+    .map((field) =>
+      [
+        `### ${field.label}`,
+        `Guidance: ${field.guidance?.trim() || "(derive this)"}`,
+        `Target length: ${btLengthWordsLabel(field.length)}`,
+        field.value.trim() || "(derive this)",
+      ].join("\n"),
+    )
     .join("\n\n");
 
   try {

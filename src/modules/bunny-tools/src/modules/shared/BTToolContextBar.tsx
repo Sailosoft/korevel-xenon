@@ -1,11 +1,14 @@
 "use client";
 
 // BTToolContextBar — agent / skills / variables pickers shared by every tool.
-// Values come from `useBTToolContext`; this component is purely presentational.
+// Values come from `useBTToolContext`; this component is presentational except
+// for the saved-outputs menu, which reads selection state from the surrounding
+// `BTSavedOutputProvider` when one is mounted.
 
 import Link from "next/link";
 import { ChevronDown, Sparkles, Users, Variable } from "lucide-react";
 import type { BTToolContextState } from "./BTToolContext.Hooks";
+import { BTSavedOutputsMenu } from "./BTSavedOutputsMenu";
 
 export interface BTToolContextBarProps {
   state: BTToolContextState;
@@ -145,6 +148,8 @@ export function BTToolContextBar({
             Missing: {missingVariables.map((name) => `{{${name}}}`).join(", ")}
           </span>
         )}
+
+        <BTSavedOutputsMenu />
       </div>
     </div>
   );

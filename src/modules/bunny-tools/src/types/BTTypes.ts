@@ -65,12 +65,16 @@ export interface BTSkill extends BTEntity {
   content: string; // markdown instruction fragment
 }
 
+/** How a variable's value is edited in the UI (absent = "text"). */
+export type BTVariableType = "text" | "textarea" | "code";
+
 /** A named `{{value}}` shared across tools. Secrets are masked in the UI. */
 export interface BTVariable extends BTEntity {
   name: string; // ^[a-z][a-z0-9_]*$
   value: string;
   description?: string;
   secret?: boolean; // masked in UI; still local-only
+  type?: BTVariableType; // editor hint; absent = "text"
 }
 
 /** Saved field arrangement for the Architecture Builder. */
@@ -83,6 +87,8 @@ export interface BTArchitectureField {
   id: string;
   label: string;
   hint?: string;
+  guidance?: string;
+  length?: BTLengthSetting;
 }
 
 /** Last-used agent/skills/variables/options for a single tool. */
@@ -93,6 +99,45 @@ export interface BTToolPreference extends BTEntity {
   variableNames?: string[];
   options?: Record<string, unknown>;
 }
+
+// ── Output sections (custom tool renderers) ────────────────────────────────
+
+/**
+ * How a single output section's `content` should be interpreted.
+ * Convention: `bubble`/`list` store newline-separated items; `json` stores a
+ * `JSON.stringify(...)` payload; `markdown` stores markdown text.
+ */
+export type BTOutputContentType = "markdown" | "bubble" | "json" | "list";
+
+export interface BTOutputSection {
+  title: string;
+  content: string;
+  contentType: BTOutputContentType;
+}
+
+// ── Length controls ────────────────────────────────────────────────────────
+
+export type BTLengthPreset = "small" | "medium" | "long" | "custom";
+
+export interface BTLengthSetting {
+  preset: BTLengthPreset;
+  words?: number;
+}
+
+// ── UI preferences (favorites) ─────────────────────────────────────────────
+
+/**
+ * App-wide UI preferences. Kept in its own table because `advancedSettings`
+ * rows are fully replaced by `setTemperature`, which would wipe this.
+ */
+export interface BTUiPreferences {
+  key: string;
+  favoriteToolIds: string[];
+  updatedAt: string;
+}
+
+/** Dexie key for the singleton UI preferences row. */
+export const BT_UI_PREFERENCES_KEY = "global";
 
 // ── Saved outputs (BunnyToolsDataDB) ───────────────────────────────────────
 

@@ -57,8 +57,12 @@ Two Dexie databases, deliberately separate:
 
 | Database | Tables | Purpose |
 |---|---|---|
-| `BunnyToolsDB` | `aiSettings`, `advancedSettings`, `agents`, `skills`, `variables`, `architectureTemplates`, `toolPreferences` | App configuration |
+| `BunnyToolsDB` | `aiSettings`, `advancedSettings`, `agents`, `skills`, `variables`, `architectureTemplates`, `toolPreferences`, `uiPreferences` | App configuration |
 | `BunnyToolsDataDB` | `savedRuns` | Explicitly saved tool outputs only |
+
+`uiPreferences` (schema v2) is a singleton row holding `favoriteToolIds`. It is
+kept off `advancedSettings` because the temperature write fully replaces that
+row.
 
 ### Deliberate deviations from the plan draft
 
@@ -102,25 +106,51 @@ Two Dexie databases, deliberately separate:
 
 ## What is implemented
 
-- Dedicated `BTShell` (honey/amber + charcoal) with collapsible sidebar
-  sections persisted in `localStorage`, a live provider/model badge, and a
-  mobile drawer.
-- Internal catalog with search, category filters, and mode/support badges.
-  The root catalog registers Bunny Tools under a new `ai-tools` category.
+- Dedicated `BTShell` (honey/amber + charcoal). Sidebar open/closed state
+  persists in `localStorage` (distinct key from collapsed sections); nav clicks
+  keep it open on desktop and only dismiss the mobile drawer. Collapsible
+  sections persist separately.
+- Header brand links to the internal catalog, plus a live provider/model
+  dropdown (writes through `saveAISettings`) and a favorites star dropdown.
+- Internal catalog with search, category filters, per-card favorite stars, and
+  mode/support badges. The root catalog registers Bunny Tools under a new
+  `ai-tools` category.
 - Universal AI settings (`aiSettings` + `advancedSettings`) read reactively by
   every tool; agents can override provider/model.
-- Full CRUD for agents, skills, and variables. Agent drafting, skill drafting,
-  and variable suggestions all run through Helix server actions.
+- Full CRUD for agents, skills, and variables. Variables carry an optional
+  `type` (`text` / `textarea` / `code`) that selects the editor, including a
+  self-contained CodeMirror component. Variables are opt-in: tools start with
+  0 selected (`[]`), and only user-selected values are included in a run.
 - All 12 tools: structured/text generation through Helix, explicit
   Copy/Download/Save actions, and per-tool limits from `BT_LIMITS`.
+- Redesigned live outputs (reused for saved runs via `BTSavedOutputView`):
+  - Email: standard / structured / tone-options modes, optional context,
+    plain-text toggle, and refinement re-runs.
+  - Music & Poem: length presets or custom words/sentences/sections, stanza
+    rendering, inline copy.
+  - Job Posting: a normalized `sections[]` layer (`markdown` / `bubble` /
+    `list`) over the typed analysis.
+  - Architecture: per-field guidance and length, plus section cards and
+    trade-off/chip groups.
+  - RoadMap: level selector, AI-assist for parameters, interactive phase
+    accordion, Google-search skill/resource chips, and a habit explainer modal.
+  - BrainStorm and Gamer: custom layouts; Gamer generates 1–5 distinct ideas.
+  - OCR: image-first drag-and-drop dropzone with thumbnails and text fallback.
 - Diagram builds a typed config and translates it to Mermaid via
   `btToMermaid()`.
-- Architecture supports editable/reorderable template fields, saved field
-  templates, structured generation, and an ephemeral streaming refinement chat.
 - Mock Data suggests fields and emits CSV or PostgreSQL `INSERT` statements.
 - OCR accepts pasted text, `.txt`/`.md` files, and up to 5 images (PDF rejected).
 - Saved outputs live only in `BunnyToolsDataDB`; the Library can search, filter,
   star, export, open, and delete runs.
+- Each tool's context bar (Agent / Variables / Skills) has a Saved dropdown that
+  lists that tool's saved runs. Selecting one replaces the Output pane with the
+  tool's own custom layout (with Export / Delete / Back to current actions)
+  without navigating to the Library route.
+
+Shared helpers: `BTStructuredView` (`BTSectionList` / `BTInlineCopyButton`) and
+`btGoogleSearchUrl`. `BTOutputSection` content convention: `bubble`/`list` hold
+newline-separated items, `json` holds `JSON.stringify`, `markdown` holds
+markdown.
 
 ## API routes
 

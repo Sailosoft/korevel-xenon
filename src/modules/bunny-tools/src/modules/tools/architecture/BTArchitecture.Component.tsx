@@ -23,15 +23,17 @@ import { btApiHeaders } from "../../../BTSecurity";
 import { useBTToolContext } from "../../shared/BTToolContext.Hooks";
 import { BTToolContextBar } from "../../shared/BTToolContextBar";
 import { BTToolLayout } from "../../shared/BTToolLayout";
-import { BTOutputView } from "../../shared/BTOutputView";
 import { BTSaveBar } from "../../shared/BTSaveBar";
 import {
   BTButton,
   BTField,
+  BTNumberInput,
   BTRunButton,
+  BTSelect,
   BTTextArea,
   BTTextInput,
 } from "../../shared/BTForm";
+import type { BTLengthPreset } from "../../../types/BTTypes";
 import {
   BT_ARCHITECTURE_CHAT_SYSTEM,
   BT_ARCHITECTURE_TEMPLATE,
@@ -41,6 +43,7 @@ import {
   type BTArchitectureOutput,
 } from "./BTArchitecture.Prompt";
 import { btRunArchitecture } from "./BTArchitecture.Server";
+import { BTArchitectureOutputView } from "./BTArchitecture.Output";
 
 const TOOL = btGetTool("architecture")!;
 
@@ -87,7 +90,28 @@ export function BTArchitectureComponent() {
 
   const addField = () => {
     if (fields.length >= BT_LIMITS.architectureFields) return;
-    setFields((previous) => [...previous, { label: "New field", value: "" }]);
+    setFields((previous) => [
+      ...previous,
+      { label: "New field", value: "", guidance: "", length: undefined },
+    ]);
+  };
+
+  const setFieldLength = (index: number, preset: string) => {
+    if (!preset) {
+      updateField(index, { length: undefined });
+      return;
+    }
+    const currentWords = fields[index]?.length?.words ?? 300;
+    updateField(index, {
+      length: {
+        preset: preset as BTLengthPreset,
+        words: preset === "custom" ? currentWords : undefined,
+      },
+    });
+  };
+
+  const setCustomWords = (index: number, words: number) => {
+    updateField(index, { length: { preset: "custom", words } });
   };
 
   const removeField = (index: number) => {
@@ -115,7 +139,9 @@ export function BTArchitectureComponent() {
         fields: fields.map((field, index) => ({
           id: `field-${index}`,
           label: field.label,
-          hint: field.value ? field.value.slice(0, 80) : undefined,
+          hint: field.guidance ? field.guidance.slice(0, 80) : undefined,
+          guidance: field.guidance,
+          length: field.length,
         })),
       });
       setTemplateName("");
@@ -128,7 +154,12 @@ export function BTArchitectureComponent() {
     const template = templates.find((item) => item.id === id);
     if (!template) return;
     setFields(
-      template.fields.map((field) => ({ label: field.label, value: "" })),
+      template.fields.map((field) => ({
+        label: field.label,
+        value: "",
+        guidance: field.guidance ?? field.hint,
+        length: field.length,
+      })),
     );
   };
 
@@ -306,11 +337,41 @@ export function BTArchitectureComponent() {
                   </button>
                 </div>
                 <BTTextArea
-                  value={field.value}
-                  onChange={(event) => updateField(index, { value: event.target.value })}
-                  className="mt-1 min-h-12 text-xs"
-                  placeholder="Optional guidance for this section (leave blank to let the model derive it)."
+                  value={field.guidance ?? ""}
+                  onChange={(event) =>
+                    updateField(index, { guidance: event.target.value })
+                  }
+                  className="mt-1 min-h-10 text-xs"
+                  placeholder="Guidance for this section (leave blank to let the model derive it)."
                 />
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <BTSelect
+                    value={field.length?.preset ?? ""}
+                    onChange={(event) => setFieldLength(index, event.target.value)}
+                    className="w-auto text-xs"
+                    options={[
+                      { value: "", label: "Default length" },
+                      { value: "small", label: "Small" },
+                      { value: "medium", label: "Medium" },
+                      { value: "long", label: "Long" },
+                      { value: "custom", label: "Custom" },
+                    ]}
+                  />
+                  {field.length?.preset === "custom" && (
+                    <label className="flex items-center gap-1 text-[11px] text-[#7a6547]">
+                      Words
+                      <BTNumberInput
+                        value={field.length.words ?? 300}
+                        min={40}
+                        max={BT_LIMITS.customWordTarget}
+                        onChange={(event) =>
+                          setCustomWords(index, Number(event.target.value))
+                        }
+                        className="w-24 text-xs"
+                      />
+                    </label>
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -365,7 +426,15 @@ export function BTArchitectureComponent() {
           </div>
         </>
       }
-      output={<BTOutputView output={output} contentType="markdown" />}
+      output={
+        output ? (
+          <BTArchitectureOutputView output={output} />
+        ) : (
+          <div className="flex min-h-48 items-center justify-center p-6 text-sm text-[#8a7960]">
+            Run the tool to see output here.
+          </div>
+        )
+      }
       saveBar={
         output ? (
           <BTSaveBar

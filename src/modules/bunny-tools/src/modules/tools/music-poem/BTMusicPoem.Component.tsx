@@ -1,6 +1,7 @@
 "use client";
 
-// BTMusicPoem.Component.tsx — generate or refine lyrics and poems.
+// BTMusicPoem.Component.tsx — generate or refine lyrics and poems with
+// length controls (preset or custom word/sentence/section targets).
 
 import { useState } from "react";
 import { btGetTool } from "../../catalog/BTCatalog.tools";
@@ -8,10 +9,10 @@ import { BT_LIMITS, btErrorMessage } from "../../../btFunctions";
 import { useBTToolContext } from "../../shared/BTToolContext.Hooks";
 import { BTToolContextBar } from "../../shared/BTToolContextBar";
 import { BTToolLayout } from "../../shared/BTToolLayout";
-import { BTOutputView } from "../../shared/BTOutputView";
 import { BTSaveBar } from "../../shared/BTSaveBar";
 import {
   BTField,
+  BTNumberInput,
   BTRunButton,
   BTSelect,
   BTTextArea,
@@ -19,13 +20,26 @@ import {
 } from "../../shared/BTForm";
 import {
   BT_MUSIC_POEM_TEMPLATE,
+  btMusicLengthTargets,
   type BTMusicPoemInput,
+  type BTMusicPoemLengthPreset,
   type BTMusicPoemOutput,
 } from "./BTMusicPoem.Prompt";
 import { btRunMusicPoem } from "./BTMusicPoem.Server";
+import { BTMusicPoemOutputView } from "./BTMusicPoem.Output";
 
 const TOOL = btGetTool("music-poem")!;
-const KNOWN_VALUES = ["mode", "kind", "style", "theme", "constraints"];
+const KNOWN_VALUES = [
+  "mode",
+  "kind",
+  "style",
+  "theme",
+  "constraints",
+  "lengthPreset",
+  "wordTarget",
+  "sentencesPerSection",
+  "sectionCount",
+];
 
 const EMPTY: BTMusicPoemInput = {
   mode: "generate",
@@ -34,6 +48,10 @@ const EMPTY: BTMusicPoemInput = {
   theme: "",
   existing: "",
   constraints: "",
+  lengthPreset: "medium",
+  wordTarget: 200,
+  sentencesPerSection: 5,
+  sectionCount: 4,
 };
 
 export function BTMusicPoemComponent() {
@@ -45,6 +63,8 @@ export function BTMusicPoemComponent() {
 
   const set = (patch: Partial<BTMusicPoemInput>) =>
     setInput((previous) => ({ ...previous, ...patch }));
+
+  const targets = btMusicLengthTargets(input);
 
   const run = async () => {
     setRunning(true);
@@ -128,6 +148,64 @@ export function BTMusicPoemComponent() {
               placeholder="Length, rhyme scheme, language, explicit content limits…"
             />
           </BTField>
+
+          <BTField label="Length preset">
+            <BTSelect
+              value={input.lengthPreset}
+              onChange={(event) =>
+                set({
+                  lengthPreset: event.target.value as BTMusicPoemLengthPreset,
+                })
+              }
+              options={[
+                { value: "small", label: "Small (~90 words)" },
+                { value: "medium", label: "Medium (~200 words)" },
+                { value: "long", label: "Long (~475 words)" },
+                { value: "custom", label: "Custom…" },
+              ]}
+            />
+          </BTField>
+
+          {input.lengthPreset === "custom" ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <BTField label="Words">
+                <BTNumberInput
+                  value={input.wordTarget}
+                  min={20}
+                  max={BT_LIMITS.customWordTarget}
+                  onChange={(event) =>
+                    set({ wordTarget: Number(event.target.value) })
+                  }
+                />
+              </BTField>
+              <BTField label="Sentences / section">
+                <BTNumberInput
+                  value={input.sentencesPerSection}
+                  min={1}
+                  max={20}
+                  onChange={(event) =>
+                    set({ sentencesPerSection: Number(event.target.value) })
+                  }
+                />
+              </BTField>
+              <BTField label="Sections">
+                <BTNumberInput
+                  value={input.sectionCount}
+                  min={1}
+                  max={BT_LIMITS.musicPoemSections}
+                  onChange={(event) =>
+                    set({ sectionCount: Number(event.target.value) })
+                  }
+                />
+              </BTField>
+            </div>
+          ) : (
+            <p className="text-[11px] text-[#8a7960]">
+              About {targets.words} words · {targets.sentencesPerSection}{" "}
+              sentences/section · {targets.sectionCount} sections
+            </p>
+          )}
+
           <div className="flex justify-end">
             <BTRunButton
               running={running}
@@ -138,7 +216,15 @@ export function BTMusicPoemComponent() {
           </div>
         </>
       }
-      output={<BTOutputView output={output} contentType="markdown" />}
+      output={
+        output ? (
+          <BTMusicPoemOutputView output={output} />
+        ) : (
+          <div className="flex min-h-48 items-center justify-center p-6 text-sm text-[#8a7960]">
+            Run the tool to see output here.
+          </div>
+        )
+      }
       saveBar={
         output ? (
           <BTSaveBar
@@ -153,13 +239,7 @@ export function BTMusicPoemComponent() {
           />
         ) : null
       }
-    >
-      {output?.changeNotes ? (
-        <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-[#7a6547]">
-          <strong>Change notes:</strong> {output.changeNotes}
-        </p>
-      ) : null}
-    </BTToolLayout>
+    />
   );
 }
 

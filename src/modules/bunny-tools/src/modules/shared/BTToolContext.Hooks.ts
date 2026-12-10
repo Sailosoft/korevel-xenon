@@ -71,7 +71,9 @@ export function useBTToolContext(
 
   const [agentId, setAgentId] = useState<string | null>(null);
   const [skillIds, setSkillIds] = useState<string[]>([]);
-  const [variableNames, setVariableNames] = useState<string[] | null>(null);
+  // Opt-in: start with no variables selected. `[]` means "none"; only `null`
+  // (no longer produced) would mean "all".
+  const [variableNames, setVariableNames] = useState<string[] | null>([]);
 
   const selectedAgent = useMemo(
     () => agents.find((agent) => agent.id === agentId),

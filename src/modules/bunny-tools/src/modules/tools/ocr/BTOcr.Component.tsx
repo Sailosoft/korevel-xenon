@@ -1,7 +1,7 @@
 "use client";
 
-// BTOcr.Component.tsx — extract structured records from text, plain-text files,
-// or images. Images go through /api/bunny-tools/ocr/extract.
+// BTOcr.Component.tsx — image-first OCR: extract structured records from images
+// via /api/bunny-tools/ocr/extract, with text paste as an optional fallback.
 
 import { useRef, useState } from "react";
 import { ImagePlus, ScanText, Upload, X } from "lucide-react";
@@ -46,6 +46,7 @@ export function BTOcrComponent() {
   const [images, setImages] = useState<OcrImage[]>([]);
   const [output, setOutput] = useState<BTOcrResult | null>(null);
   const [running, setRunning] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const imageRef = useRef<HTMLInputElement>(null);
   const textFileRef = useRef<HTMLInputElement>(null);
@@ -63,7 +64,7 @@ export function BTOcrComponent() {
         break;
       }
       if (/pdf/i.test(file.type) || /\.pdf$/i.test(file.name)) {
-        setError("PDFs are not supported in v1. Convert the page to an image first.");
+        setError("PDFs are not supported. Convert the page to an image first.");
         continue;
       }
       try {
@@ -87,20 +88,21 @@ export function BTOcrComponent() {
   const readTextFile = async (file: File | undefined) => {
     if (!file) return;
     if (/pdf/i.test(file.type) || /\.pdf$/i.test(file.name)) {
-      setError("PDFs are not supported in v1.");
+      setError("PDFs are not supported.");
       return;
     }
     const text = await file.text();
     setInput((previous) => ({
       ...previous,
-      text: (previous.text ? `${previous.text}\n\n` : "") +
+      text:
+        (previous.text ? `${previous.text}\n\n` : "") +
         text.slice(0, BT_LIMITS.heavyTextField),
     }));
   };
 
   const run = async () => {
     if (!input.text.trim() && images.length === 0) {
-      setError("Provide text or at least one image.");
+      setError("Add at least one image (or paste text).");
       return;
     }
     setRunning(true);
@@ -155,7 +157,10 @@ export function BTOcrComponent() {
       onRetry={run}
       input={
         <>
-          <BTField label="Target fields" hint="Comma-separated; leave blank to auto-detect.">
+          <BTField
+            label="Target fields"
+            hint="Comma-separated; leave blank to auto-detect columns."
+          >
             <BTTextInput
               value={input.targetFields}
               onChange={(event) =>
@@ -168,56 +173,67 @@ export function BTOcrComponent() {
             />
           </BTField>
 
-          <BTField label="Text content">
-            <BTTextArea
-              value={input.text}
-              onChange={(event) =>
-                setInput((previous) => ({ ...previous, text: event.target.value }))
-              }
-              maxLength={BT_LIMITS.heavyTextField}
-              className="min-h-48"
-              placeholder="Paste text, or upload a .txt/.md file."
-            />
-          </BTField>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <BTButton variant="secondary" onClick={() => textFileRef.current?.click()}>
-              <Upload className="h-3.5 w-3.5" /> Text file
-            </BTButton>
-            <input
-              ref={textFileRef}
-              type="file"
-              accept=".txt,.md,.markdown,text/plain,text/markdown"
-              className="hidden"
-              onChange={(event) => readTextFile(event.target.files?.[0])}
-            />
-            <BTButton variant="secondary" onClick={() => imageRef.current?.click()}>
+          <div
+            onDragOver={(event) => {
+              event.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDragging(false);
+              void addImages(event.dataTransfer.files);
+            }}
+            onClick={() => imageRef.current?.click()}
+            className={`flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed px-6 py-8 text-center transition-colors ${
+              dragging
+                ? "border-amber-500 bg-amber-50"
+                : "border-[#ece2d0] bg-[#fbf7ef] hover:border-amber-300"
+            }`}
+          >
+            <ImagePlus className="h-9 w-9 text-amber-500" />
+            <p className="text-sm font-semibold text-[#2a2118]">
+              Drag and drop images here
+            </p>
+            <p className="text-[11px] text-[#8a7960]">
+              PNG, JPG, WEBP, GIF · {images.length}/{BT_LIMITS.maxImages} added ·
+              PDFs not supported
+            </p>
+            <BTButton
+              variant="primary"
+              onClick={(event) => {
+                event.stopPropagation();
+                imageRef.current?.click();
+              }}
+            >
               <ImagePlus className="h-3.5 w-3.5" /> Add images
             </BTButton>
-            <input
-              ref={imageRef}
-              type="file"
-              multiple
-              accept="image/png,image/jpeg,image/webp,image/gif"
-              className="hidden"
-              onChange={(event) => {
-                void addImages(event.target.files);
-                event.target.value = "";
-              }}
-            />
-            <span className="text-[11px] text-[#8a7960]">
-              {images.length}/{BT_LIMITS.maxImages} images · PDFs not supported
-            </span>
           </div>
+          <input
+            ref={imageRef}
+            type="file"
+            multiple
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            className="hidden"
+            onChange={(event) => {
+              void addImages(event.target.files);
+              event.target.value = "";
+            }}
+          />
 
           {images.length > 0 && (
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {images.map((image) => (
-                <span
+                <div
                   key={image.id}
-                  className="flex items-center gap-1.5 rounded-lg bg-amber-500/10 px-2 py-1 text-[11px] text-[#7a6547]"
+                  className="relative overflow-hidden rounded-lg border border-[#ece2d0] bg-white"
                 >
-                  {image.name}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={image.dataUrl}
+                    alt={image.name}
+                    className="h-20 w-full object-cover"
+                  />
                   <button
                     type="button"
                     onClick={() =>
@@ -225,14 +241,53 @@ export function BTOcrComponent() {
                         previous.filter((item) => item.id !== image.id),
                       )
                     }
-                    className="text-rose-500"
+                    className="absolute right-1 top-1 rounded-full bg-black/60 p-1 text-white hover:bg-black/80"
+                    aria-label={`Remove ${image.name}`}
                   >
                     <X className="h-3 w-3" />
                   </button>
-                </span>
+                  <p className="truncate px-1 py-1 text-[10px] text-[#7a6547]">
+                    {image.name}
+                  </p>
+                </div>
               ))}
             </div>
           )}
+
+          <details className="rounded-xl border border-[#ece2d0] bg-white p-3">
+            <summary className="cursor-pointer text-xs font-semibold text-[#5a4630]">
+              Optional: paste text instead
+            </summary>
+            <div className="mt-3 flex flex-col gap-2">
+              <BTTextArea
+                value={input.text}
+                onChange={(event) =>
+                  setInput((previous) => ({
+                    ...previous,
+                    text: event.target.value,
+                  }))
+                }
+                maxLength={BT_LIMITS.heavyTextField}
+                className="min-h-32"
+                placeholder="Paste text, or upload a .txt/.md file."
+              />
+              <div>
+                <BTButton
+                  variant="secondary"
+                  onClick={() => textFileRef.current?.click()}
+                >
+                  <Upload className="h-3.5 w-3.5" /> Text file
+                </BTButton>
+                <input
+                  ref={textFileRef}
+                  type="file"
+                  accept=".txt,.md,.markdown,text/plain,text/markdown"
+                  className="hidden"
+                  onChange={(event) => readTextFile(event.target.files?.[0])}
+                />
+              </div>
+            </div>
+          </details>
 
           <div className="flex justify-end">
             <BTRunButton
@@ -249,7 +304,7 @@ export function BTOcrComponent() {
           <BTOutputView
             output={csv}
             contentType="csv"
-            emptyMessage="Paste text or add images, then extract records."
+            emptyMessage="Add images, then extract records."
           />
           {output?.notes && (
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11px] text-[#7a6547]">
