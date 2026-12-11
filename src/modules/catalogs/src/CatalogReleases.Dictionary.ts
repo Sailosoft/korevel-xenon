@@ -7,6 +7,26 @@ import { CatalogApp, type CatalogRelease } from "./CatalogReleases.Interface";
 
 export const catalogReleases: CatalogRelease[] = [
   {
+    version: "v6.0.1",
+    title: "Version 6.0.1: Doctor Health Workspace & Mental Model Decision Journal",
+    content: [
+      "BunnyTools: Rebuilt Doctor into a local health workspace with separate patient charts, an EMR-style record set (conditions, medications, allergies, immunizations, vitals, labs, procedures, family history, notes, and documents), and saved consultations.",
+      "BunnyTools: Added a consent-gated, de-identified AI consultation flow that sends only the selected records to the provider, plus keyword findings chips that open a Google search modal with trusted-source fallbacks.",
+      "BunnyTools: Added patients, healthRecords, and consultations tables to BunnyToolsDataDB (schema v3, additive); records are scoped by patientId and cascade when a patient is deleted.",
+      "BunnyTools: Reworked Mental Model into a decision workspace — a weighted criterion matrix with live re-ranking, base rates, pre-mortem/inversion, a recommendation with kill criteria, a red-team streaming chat, and a Decision Brief export.",
+      "BunnyTools: Added a persisted decision journal (decisions table, schema v2 via BTDecision.Repository) tracking review dates and outcomes.",
+      "BunnyTools: Replaced the per-tool saved-outputs dropdown with a searchable BTSavedOutputsModal and registered Mental Model in the shared SavedOutputView.",
+      "BunnyTools: Added exact/prefix sidebar active matching for the new Health navigation section (Patients, Consultations) and documented the new schema and routes."
+    ],
+    apps: [
+      CatalogApp.BunnyTools,
+      CatalogApp.Catalog
+    ],
+    dates: [
+      "2026-12-12"
+    ]
+  },
+  {
     version: "v6.0.0",
     title: "Version 6.0.0: Bunny Tools — 12 AI Generators with Agents, Skills, Variables & a Saved Library",
     content: [
