@@ -58,11 +58,16 @@ Two Dexie databases, deliberately separate:
 | Database | Tables | Purpose |
 |---|---|---|
 | `BunnyToolsDB` | `aiSettings`, `advancedSettings`, `agents`, `skills`, `variables`, `architectureTemplates`, `toolPreferences`, `uiPreferences` | App configuration |
-| `BunnyToolsDataDB` | `savedRuns` | Explicitly saved tool outputs only |
+| `BunnyToolsDataDB` | `savedRuns`, `decisions`, `patients`, `healthRecords`, `consultations` | Explicitly saved user content and local health records |
 
 `uiPreferences` (schema v2) is a singleton row holding `favoriteToolIds`. It is
 kept off `advancedSettings` because the temperature write fully replaces that
 row.
+
+Health records are additive schema v3. Every health record and consultation is
+scoped by `patientId`; deleting a patient cascades through the chart. These rows
+never leave the browser unless the user generates a consultation, which sends
+the selected text to the configured AI provider.
 
 ### Deliberate deviations from the plan draft
 
@@ -100,7 +105,12 @@ row.
 /modules/bunny-tools/agents               agent CRUD + AI drafting
 /modules/bunny-tools/skills               skill CRUD + AI drafting
 /modules/bunny-tools/variables            variable CRUD + AI suggestions
-/modules/bunny-tools/library              saved outputs
+/modules/bunny-tools/library             saved outputs
+/modules/bunny-tools/doctor               patient charts dashboard
+/modules/bunny-tools/doctor/patients/[id] patient chart + EMR records
+/modules/bunny-tools/doctor/patients/[id]/consult  new consultation
+/modules/bunny-tools/doctor/consultations           all consultations
+/modules/bunny-tools/doctor/consultations/[id]      consultation detail
 /modules/bunny-tools/<tool>               one route per tool (see table)
 ```
 
@@ -134,23 +144,36 @@ row.
     trade-off/chip groups.
   - RoadMap: level selector, AI-assist for parameters, interactive phase
     accordion, Google-search skill/resource chips, and a habit explainer modal.
-  - BrainStorm and Gamer: custom layouts; Gamer generates 1–5 distinct ideas.
+   - Mental Model: weighted decision matrix with live re-ranking, base
+     rates, pre-mortem/inversion, a recommendation with kill criteria, a
+     red-team streaming chat, a Decision Brief export, and a persisted
+     decision journal (review dates + outcomes).
+   - BrainStorm and Gamer: custom layouts; Gamer generates 1–5 distinct ideas.
   - OCR: image-first drag-and-drop dropzone with thumbnails and text fallback.
 - Diagram builds a typed config and translates it to Mermaid via
   `btToMermaid()`.
 - Mock Data suggests fields and emits CSV or PostgreSQL `INSERT` statements.
 - OCR accepts pasted text, `.txt`/`.md` files, and up to 5 images (PDF rejected).
-- Saved outputs live only in `BunnyToolsDataDB`; the Library can search, filter,
-  star, export, open, and delete runs.
+- Saved outputs live only in `BunnyToolsDataDB` (`savedRuns`); the Library can
+  search, filter, star, export, open, and delete runs.
+- The Mental Model decision journal lives in `BunnyToolsDataDB` (`decisions`)
+  and is written only through `modules/library/BTDecision.Repository.ts`.
+- Doctor is a local health workspace: separate patient charts, EMR-style records
+  (conditions, medications, allergies, immunizations, vitals, labs, procedures,
+  family history, notes, documents), and saved consultations. Chart and
+  consultation rows live in `patients`, `healthRecords`, and `consultations`.
+  AI prompts are de-identified by default, selected records only, and gated by a
+  consent modal. Consultation findings expose keyword chips that open a Google
+  iframe search modal with trusted-source fallbacks.
 - Each tool's context bar (Agent / Variables / Skills) has a Saved dropdown that
   lists that tool's saved runs. Selecting one replaces the Output pane with the
   tool's own custom layout (with Export / Delete / Back to current actions)
   without navigating to the Library route.
 
-Shared helpers: `BTStructuredView` (`BTSectionList` / `BTInlineCopyButton`) and
-`btGoogleSearchUrl`. `BTOutputSection` content convention: `bubble`/`list` hold
-newline-separated items, `json` holds `JSON.stringify`, `markdown` holds
-markdown.
+Shared helpers: `BTStructuredView` (`BTSectionList` / `BTInlineCopyButton`),
+`btGoogleSearchUrl`, and `btGoogleEmbedSearchUrl`. `BTOutputSection` content
+convention: `bubble`/`list` hold newline-separated items, `json` holds
+`JSON.stringify`, `markdown` holds markdown.
 
 ## API routes
 

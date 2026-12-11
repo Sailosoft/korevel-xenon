@@ -166,6 +166,100 @@ export interface BTSavedRun extends BTEntity {
   tags?: string[]; // unindexed
 }
 
+// ── Health records (BunnyToolsDataDB) ──────────────────────────────────────
+
+export type BTHealthSex = "female" | "male" | "intersex" | "unknown";
+
+export type BTHealthRecordKind =
+  | "condition"
+  | "medication"
+  | "allergy"
+  | "immunization"
+  | "vital"
+  | "lab"
+  | "procedure"
+  | "family-history"
+  | "note"
+  | "document";
+
+export type BTHealthRecordStatus =
+  | "active"
+  | "resolved"
+  | "historical"
+  | "unknown";
+
+export type BTConsultationStatus = "draft" | "completed";
+
+/** A local patient profile. Records are always scoped by this id. */
+export interface BTPatient extends BTEntity {
+  displayName: string;
+  dateOfBirth?: string; // YYYY-MM-DD
+  sexAtBirth?: BTHealthSex;
+  bloodType?: string;
+  allergiesSummary?: string;
+  notes?: string;
+  color?: string;
+  /** IndexedDB keys cannot be booleans — 1 = archived, 0 = active. */
+  archived?: 0 | 1;
+}
+
+/** One EMR-style chart entry (problem, medication, allergy, lab, note…). */
+export interface BTHealthRecord extends BTEntity {
+  patientId: string;
+  kind: BTHealthRecordKind;
+  title: string;
+  details?: string;
+  status?: BTHealthRecordStatus;
+  recordedAt: string; // YYYY-MM-DD
+  source?: string;
+  tags?: string[];
+}
+
+/** A saved AI-assisted consultation note attached to one patient chart. */
+export interface BTConsultation extends BTEntity {
+  patientId: string;
+  encounterDate: string; // YYYY-MM-DD
+  title: string;
+  input: Record<string, unknown>;
+  output: Record<string, unknown>;
+  includedRecordIds: string[];
+  includedChartSummary: boolean;
+  deidentified: boolean;
+  chartSnapshot?: string;
+  status: BTConsultationStatus;
+  provider?: string;
+  model?: string;
+  agentId?: string;
+  skillIds: string[];
+  searchTerms: string[];
+}
+
+// ── Decision journal (BunnyToolsDataDB) ────────────────────────────────────
+
+export type BTDecisionStatus = "open" | "decided" | "reviewed";
+
+export type BTDecisionVerdict = "yes" | "no" | "partly" | "too-early";
+
+/**
+ * A persisted decision from the Mental Model workspace. `input` and `output`
+ * are stored as plain records (like `BTSavedRun`) so this domain type never
+ * depends on a specific tool module.
+ */
+export interface BTDecisionRecord extends BTEntity {
+  toolId: string;
+  title: string;
+  status: BTDecisionStatus;
+  decisionDate: string; // ISO date (YYYY-MM-DD)
+  reviewAt: string; // ISO date (YYYY-MM-DD)
+  chosenOption?: string;
+  confidence?: number;
+  input: Record<string, unknown>;
+  output: Record<string, unknown>;
+  outcome?: string;
+  wasRight?: BTDecisionVerdict;
+  notes?: string;
+}
+
 // ── Runtime context passed from client → server ────────────────────────────
 
 export interface BTAiConfig {

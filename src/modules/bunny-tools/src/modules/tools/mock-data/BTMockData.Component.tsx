@@ -117,7 +117,7 @@ export function BTMockDataComponent() {
                 className="font-mono"
               />
             </BTField>
-            <BTField label="Record count" hint={`Max ${BT_LIMITS.mockDataRows}`}>
+            <BTField label="Record count">
               <BTNumberInput
                 value={recordCount}
                 min={1}

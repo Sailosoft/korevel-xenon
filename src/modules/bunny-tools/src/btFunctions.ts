@@ -123,6 +123,8 @@ export const BT_LIMITS = {
   maxImageEdgePx: 1600,
   maxImageDataUrlBytes: 4 * 1024 * 1024,
   architectureFields: 20,
+  decisionCriteria: 12,
+  decisionOptions: 8,
   diagramNodes: 50,
   diagramEdges: 100,
   brainstormIdeas: 30,
@@ -136,6 +138,15 @@ export const BT_LIMITS = {
 /** Build a Google search URL for a term (used by RoadMap chips). */
 export function btGoogleSearchUrl(query: string): string {
   return `https://www.google.com/search?q=${encodeURIComponent(query)}`;
+}
+
+/**
+ * Best-effort Google URL that can be embedded in an iframe.
+ * The `igu=1` parameter is undocumented and may stop working; callers must
+ * provide an external-link fallback.
+ */
+export function btGoogleEmbedSearchUrl(query: string): string {
+  return `https://www.google.com/search?igu=1&q=${encodeURIComponent(query)}`;
 }
 
 // ── Error normalization ────────────────────────────────────────────────────

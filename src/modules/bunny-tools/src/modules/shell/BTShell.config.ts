@@ -10,6 +10,7 @@ import {
   Brain,
   Briefcase,
   Building2,
+  ClipboardList,
   Database,
   Gamepad2,
   LayoutGrid,
@@ -75,6 +76,10 @@ export interface BTNavItem {
   icon: LucideIcon;
   section?: string;
   badge?: string | number;
+  /** When true, nested paths do not activate the item unless listed below. */
+  exact?: boolean;
+  /** Extra path prefixes that should activate this item. */
+  activePrefixes?: string[];
 }
 
 export interface BTNavSection {
@@ -152,10 +157,21 @@ export const BT_NAV_SECTIONS: BTNavSection[] = [
   },
   {
     id: "personal",
-    label: "Personal",
+    label: "Health",
     collapsible: true,
     items: [
-      { href: "/modules/bunny-tools/doctor", label: "Doctor", icon: Stethoscope },
+      {
+        href: "/modules/bunny-tools/doctor",
+        label: "Patients",
+        icon: Stethoscope,
+        exact: true,
+        activePrefixes: ["/modules/bunny-tools/doctor/patients"],
+      },
+      {
+        href: "/modules/bunny-tools/doctor/consultations",
+        label: "Consultations",
+        icon: ClipboardList,
+      },
     ],
   },
   {

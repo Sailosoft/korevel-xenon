@@ -1,7 +1,5 @@
 "use server";
 
-// BTDoctor.Server.ts — structured concern organization (never a diagnosis).
-
 import { btGenerateStructured } from "../../generation/BTGeneration.Server";
 import type { HelixAISchemaOptions } from "@/src/modules/helix/src/HelixAISchemaTypes";
 import type { BTRunContext } from "../../../types/BTTypes";
@@ -10,15 +8,49 @@ import {
   BT_DOCTOR_DISCLAIMER,
   BT_DOCTOR_SYSTEM,
   BT_DOCTOR_TEMPLATE,
+  type BTDoctorFinding,
   type BTDoctorInput,
   type BTDoctorOutput,
 } from "./BTDoctor.Prompt";
 
 const DOCTOR_SCHEMA: HelixAISchemaOptions = {
-  name: "bt_doctor_concerns",
-  description: "Organized health concerns, questions, urgency, and disclaimer.",
+  name: "bt_doctor_consultation",
+  description:
+    "Organized consultation findings, questions, urgency, search keywords, and disclaimer.",
   properties: {
     summary: { type: "string", description: "Neutral summary of the concerns." },
+    findings: {
+      type: "array",
+      description: "Findings to discuss, never a diagnosis.",
+      items: {
+        type: "object",
+        description: "One finding for the consultation note.",
+        properties: {
+          title: {
+            type: "string",
+            description: "Short neutral finding title.",
+          },
+          detail: {
+            type: "string",
+            description: "One or two sentences describing the finding.",
+          },
+          category: {
+            type: "string",
+            description:
+              "Category such as symptom, history, medication, lab, lifestyle, or question.",
+          },
+          significance: {
+            type: "string",
+            description: "Why this matters or what to discuss with a clinician.",
+          },
+          keywords: {
+            type: "array",
+            description: "1-4 short neutral search keywords.",
+            items: { type: "string", description: "A search keyword." },
+          },
+        },
+      },
+    },
     considerations: {
       type: "array",
       description: "Possible considerations (not a diagnosis).",
@@ -42,6 +74,11 @@ const DOCTOR_SCHEMA: HelixAISchemaOptions = {
       description: "Red-flag symptoms requiring urgent attention.",
       items: { type: "string", description: "A red flag." },
     },
+    searchTerms: {
+      type: "array",
+      description: "Flat list of neutral search keywords.",
+      items: { type: "string", description: "A search term." },
+    },
     disclaimer: { type: "string", description: "Medical disclaimer." },
   },
 };
@@ -50,6 +87,43 @@ function toArray(value: unknown): string[] {
   return Array.isArray(value)
     ? value.filter((item): item is string => typeof item === "string")
     : [];
+}
+
+function toText(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function toFindings(value: unknown): BTDoctorFinding[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(
+      (item): item is Record<string, unknown> =>
+        Boolean(item) && typeof item === "object" && !Array.isArray(item),
+    )
+    .map((item) => ({
+      title: toText(item.title).trim(),
+      detail: toText(item.detail).trim(),
+      category: toText(item.category).trim() || "finding",
+      significance: toText(item.significance).trim(),
+      keywords: toArray(item.keywords)
+        .map((keyword) => keyword.trim())
+        .filter((keyword) => keyword.length > 0)
+        .slice(0, 6),
+    }))
+    .filter((finding) => finding.title.length > 0 || finding.detail.length > 0);
+}
+
+function uniqueTerms(values: string[]): string[] {
+  const seen = new Set<string>();
+  const terms: string[] = [];
+  for (const value of values) {
+    const term = value.trim();
+    const key = term.toLowerCase();
+    if (!term || seen.has(key)) continue;
+    seen.add(key);
+    terms.push(term);
+  }
+  return terms;
 }
 
 export async function btRunDoctor(
@@ -61,6 +135,15 @@ export async function btRunDoctor(
   }
 
   try {
+    const extraBlocks = [
+      input.patientContext?.trim()
+        ? `## Patient context (de-identified)\n\n${input.patientContext.trim()}`
+        : "",
+      input.records.trim() ? `## Selected medical records\n\n${input.records}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+
     const { system, user } = btBuildPrompt({
       baseSystem: BT_DOCTOR_SYSTEM,
       template: BT_DOCTOR_TEMPLATE,
@@ -70,9 +153,7 @@ export async function btRunDoctor(
         history: input.history,
       },
       context,
-      extraBlock: input.records.trim()
-        ? `## Records / Notes\n\n${input.records}`
-        : undefined,
+      extraBlock: extraBlocks || undefined,
     });
 
     const result = await btGenerateStructured({
@@ -81,21 +162,32 @@ export async function btRunDoctor(
       schema: DOCTOR_SCHEMA,
       aiConfig: context?.aiConfig,
       temperature: context?.aiConfig?.temperature,
-      maxToken: 4000,
+      maxToken: 4500,
     });
 
+    const findings = toFindings(result.findings);
+    const explicitTerms = toArray(result.searchTerms);
+    const searchTerms = uniqueTerms([
+      ...explicitTerms,
+      ...findings.flatMap((finding) => finding.keywords),
+    ]).slice(0, 24);
+    const considerations = toArray(result.considerations);
+    const fallbackConsiderations = findings
+      .map((finding) => finding.title)
+      .filter((title) => title.length > 0);
+
     return {
-      summary: typeof result.summary === "string" ? result.summary : "",
-      considerations: toArray(result.considerations),
+      summary: toText(result.summary),
+      findings,
+      considerations:
+        considerations.length > 0 ? considerations : fallbackConsiderations,
       questionsToAsk: toArray(result.questionsToAsk),
-      specialistType:
-        typeof result.specialistType === "string" ? result.specialistType : "",
-      urgency: typeof result.urgency === "string" ? result.urgency : "",
+      specialistType: toText(result.specialistType),
+      urgency: toText(result.urgency),
       redFlags: toArray(result.redFlags),
+      searchTerms,
       disclaimer:
-        typeof result.disclaimer === "string" && result.disclaimer.trim()
-          ? result.disclaimer
-          : BT_DOCTOR_DISCLAIMER,
+        toText(result.disclaimer).trim() || BT_DOCTOR_DISCLAIMER,
     };
   } catch (error) {
     throw btNormalizeToolError("doctor", error);

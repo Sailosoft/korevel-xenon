@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { ChevronDown, Sparkles, Users, Variable } from "lucide-react";
 import type { BTToolContextState } from "./BTToolContext.Hooks";
-import { BTSavedOutputsMenu } from "./BTSavedOutputsMenu";
+import { BTSavedOutputsModal } from "./BTSavedOutputsModal";
 
 export interface BTToolContextBarProps {
   state: BTToolContextState;
@@ -149,7 +149,7 @@ export function BTToolContextBar({
           </span>
         )}
 
-        <BTSavedOutputsMenu />
+        <BTSavedOutputsModal />
       </div>
     </div>
   );
