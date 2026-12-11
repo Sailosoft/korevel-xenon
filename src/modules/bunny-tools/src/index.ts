@@ -40,6 +40,8 @@ export {
   btClamp,
   btDefaultRunTitle,
   btErrorMessage,
+  btGoogleEmbedSearchUrl,
+  btGoogleSearchUrl,
   btIsProviderConfigError,
   btIsValidVariableName,
   btNormalizeVariableName,

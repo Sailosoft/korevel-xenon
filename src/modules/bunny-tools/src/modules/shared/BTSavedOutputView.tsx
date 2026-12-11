@@ -20,6 +20,11 @@ import type { BTArchitectureOutput } from "../tools/architecture/BTArchitecture.
 import type { BTJobPostingOutput } from "../tools/job-posting/BTJobPosting.Prompt";
 import type { BTMusicPoemOutput } from "../tools/music-poem/BTMusicPoem.Prompt";
 import type { BTRoadMapOutput } from "../tools/roadmap/BTRoadMap.Prompt";
+import type {
+  BTDecisionCriterion,
+  BTMentalModelInput,
+  BTMentalModelOutput,
+} from "../tools/mental-model/BTMentalModel.Prompt";
 
 function BTLoading() {
   return (
@@ -83,6 +88,14 @@ const BTRoadMapOutputView = dynamic(
   { ssr: false, loading: BTLoading },
 );
 
+const BTMentalModelOutputView = dynamic(
+  () =>
+    import("../tools/mental-model/BTMentalModel.Output").then(
+      (module) => module.BTMentalModelOutputView,
+    ),
+  { ssr: false, loading: BTLoading },
+);
+
 function btAsRecord(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -94,6 +107,21 @@ function btHasArray(
   key: string,
 ): boolean {
   return record !== null && Array.isArray(record[key]);
+}
+
+function btAsDecisionCriteria(value: unknown): BTDecisionCriterion[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(
+      (item): item is Record<string, unknown> =>
+        Boolean(item) && typeof item === "object",
+    )
+    .map((item, index) => ({
+      id: typeof item.id === "string" ? item.id : `criterion-${index}`,
+      label: typeof item.label === "string" ? item.label : "",
+      weight: typeof item.weight === "number" ? item.weight : 3,
+    }))
+    .filter((criterion) => criterion.label.trim().length > 0);
 }
 
 export interface BTSavedOutputViewProps {
@@ -188,6 +216,19 @@ export function BTSavedOutputView({ run }: BTSavedOutputViewProps) {
               provider: run.provider as BTAiConfig["provider"],
               model: run.model,
             }}
+          />
+        );
+      }
+      break;
+
+    case "mental-model":
+      if (btHasArray(record, "options")) {
+        const savedInput = btAsRecord(run.input) ?? {};
+        return (
+          <BTMentalModelOutputView
+            output={output as unknown as BTMentalModelOutput}
+            criteria={btAsDecisionCriteria(savedInput.criteria)}
+            input={savedInput as unknown as Partial<BTMentalModelInput>}
           />
         );
       }

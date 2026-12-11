@@ -171,7 +171,7 @@ export const BT_TOOLS: BTToolMeta[] = [
     name: "BunnyToolMentalModel",
     shortName: "Mental Model",
     description:
-      "Stress-test a decision with first-principles breakdown, assumptions, second-order effects, biases, and a recommendation.",
+      "Stress-test a decision with a weighted matrix you can re-rank, base rates, pre-mortem, biases, a recommendation with kill criteria, red-team chat, and a decision journal.",
     category: "analysis",
     route: "/modules/bunny-tools/mental-model",
     icon: Brain,
@@ -187,7 +187,7 @@ export const BT_TOOLS: BTToolMeta[] = [
     name: "BunnyToolDoctor",
     shortName: "Doctor",
     description:
-      "Organize health concerns into a summary, questions to ask, specialist type, and red-flag urgency — not a diagnosis.",
+      "Patient charts, an EMR-style record timeline, and AI-assisted consultation notes with searchable findings — not a diagnosis.",
     category: "personal",
     route: "/modules/bunny-tools/doctor",
     icon: Stethoscope,

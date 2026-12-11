@@ -115,11 +115,18 @@ export function BTShellSidebar({
                 {!isCollapsed && (
                   <div className="mt-1 space-y-0.5">
                     {section.items.map((item) => {
-                      const isActive =
-                        item.href === "/modules/bunny-tools"
+                      const prefixActive = (item.activePrefixes ?? []).some(
+                        (prefix) =>
+                          pathname === prefix ||
+                          pathname.startsWith(`${prefix}/`),
+                      );
+                      const isActive = item.exact
+                        ? pathname === item.href || prefixActive
+                        : item.href === "/modules/bunny-tools"
                           ? pathname === item.href
                           : pathname === item.href ||
-                            pathname.startsWith(`${item.href}/`);
+                            pathname.startsWith(`${item.href}/`) ||
+                            prefixActive;
                       return (
                         <Link
                           key={item.href}
