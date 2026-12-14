@@ -7,16 +7,24 @@
 import type { LucideIcon } from "lucide-react";
 import {
   BookMarked,
+  Braces,
   Brain,
   Briefcase,
   Building2,
+  ClipboardCheck,
   ClipboardList,
+  Code2,
   Database,
+  FileText,
   Gamepad2,
+  Globe,
+  Layers,
   LayoutGrid,
   Lightbulb,
+  ListChecks,
   Mail,
   Map,
+  MessagesSquare,
   Music,
   Network,
   ScanText,
@@ -25,6 +33,7 @@ import {
   Stethoscope,
   Users,
   Variable,
+  Wand2,
 } from "lucide-react";
 
 export interface BTShellTheme {
@@ -122,6 +131,7 @@ export const BT_NAV_SECTIONS: BTNavSection[] = [
     collapsible: true,
     items: [
       { href: "/modules/bunny-tools/email", label: "Email", icon: Mail },
+      { href: "/modules/bunny-tools/article", label: "Article", icon: FileText },
       { href: "/modules/bunny-tools/music-poem", label: "Music & Poem", icon: Music },
     ],
   },
@@ -132,6 +142,8 @@ export const BT_NAV_SECTIONS: BTNavSection[] = [
     items: [
       { href: "/modules/bunny-tools/job-posting", label: "Job Posting", icon: Briefcase },
       { href: "/modules/bunny-tools/ocr", label: "OCR", icon: ScanText },
+      { href: "/modules/bunny-tools/extractor", label: "Extractor", icon: Layers },
+      { href: "/modules/bunny-tools/meeting-notes", label: "Meeting Notes", icon: ClipboardCheck },
       { href: "/modules/bunny-tools/mental-model", label: "Mental Model", icon: Brain },
     ],
   },
@@ -143,6 +155,9 @@ export const BT_NAV_SECTIONS: BTNavSection[] = [
       { href: "/modules/bunny-tools/diagram", label: "Diagram", icon: Network },
       { href: "/modules/bunny-tools/architecture", label: "Architecture", icon: Building2 },
       { href: "/modules/bunny-tools/mock-data", label: "Mock Data", icon: Database },
+      { href: "/modules/bunny-tools/prompt-refiner", label: "Prompt Refiner", icon: Wand2 },
+      { href: "/modules/bunny-tools/app-editor", label: "App Editor", icon: Code2 },
+      { href: "/modules/bunny-tools/regex-generator", label: "Regex Generator", icon: Braces },
     ],
   },
   {
@@ -152,7 +167,17 @@ export const BT_NAV_SECTIONS: BTNavSection[] = [
     items: [
       { href: "/modules/bunny-tools/brainstorm", label: "BrainStorm", icon: Lightbulb },
       { href: "/modules/bunny-tools/roadmap", label: "RoadMap", icon: Map },
+      { href: "/modules/bunny-tools/task-builder", label: "Task Builder", icon: ListChecks },
       { href: "/modules/bunny-tools/gamer", label: "Gamer", icon: Gamepad2 },
+    ],
+  },
+  {
+    id: "creative",
+    label: "Creative",
+    collapsible: true,
+    items: [
+      { href: "/modules/bunny-tools/world-builder", label: "WorldBuilder", icon: Globe },
+      { href: "/modules/bunny-tools/conversation-builder", label: "Conversation Builder", icon: MessagesSquare },
     ],
   },
   {

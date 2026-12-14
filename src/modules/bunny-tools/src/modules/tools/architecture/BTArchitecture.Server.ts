@@ -1,12 +1,13 @@
 "use server";
 
-// BTArchitecture.Server.ts — structured architecture generation.
+// BTArchitecture.Server.ts — structured architecture generation + refinement.
 
 import { btGenerateStructured } from "../../generation/BTGeneration.Server";
 import type { HelixAISchemaOptions } from "@/src/modules/helix/src/HelixAISchemaTypes";
 import type { BTRunContext } from "../../../types/BTTypes";
 import { btBuildPrompt, btNormalizeToolError } from "../BTShared.Server";
 import {
+  BT_ARCHITECTURE_REFINE_SYSTEM,
   BT_ARCHITECTURE_SYSTEM,
   BT_ARCHITECTURE_TEMPLATE,
   btLengthWordsLabel,
@@ -14,6 +15,7 @@ import {
   type BTArchitectureOutput,
 } from "./BTArchitecture.Prompt";
 import { BT_LIMITS } from "../../../btFunctions";
+import { btStructuredToMarkdown } from "../../../btFunctions.export";
 
 const stringArray = (description: string) => ({
   type: "array" as const,
@@ -21,41 +23,53 @@ const stringArray = (description: string) => ({
   items: { type: "string" as const, description: "A single item." },
 });
 
+const ARCHITECTURE_PROPERTIES = {
+  title: { type: "string" as const, description: "Architecture title." },
+  sections: {
+    type: "array" as const,
+    description: "One section per supplied template field.",
+    items: {
+      type: "object" as const,
+      description: "An architecture section.",
+      properties: {
+        title: { type: "string" as const, description: "Section title (mirrors the field)." },
+        content: {
+          type: "string" as const,
+          description: "Markdown content for the section.",
+        },
+      },
+    },
+  },
+  tradeoffs: {
+    type: "array" as const,
+    description: "Key trade-offs and recommendations.",
+    items: {
+      type: "object" as const,
+      description: "A trade-off.",
+      properties: {
+        tradeoff: { type: "string" as const, description: "The trade-off." },
+        recommendation: { type: "string" as const, description: "Recommended choice." },
+      },
+    },
+  },
+  risks: stringArray("Architecture risks."),
+  nextSteps: stringArray("Concrete next steps."),
+  openQuestions: stringArray("Open questions and assumptions to confirm."),
+};
+
 const ARCHITECTURE_SCHEMA: HelixAISchemaOptions = {
   name: "bt_architecture",
   description: "A structured system architecture with sections and trade-offs.",
+  properties: ARCHITECTURE_PROPERTIES,
+};
+
+const ARCHITECTURE_REFINE_SCHEMA: HelixAISchemaOptions = {
+  name: "bt_architecture_refine",
+  description:
+    "A refined system architecture plus a concise summary of applied changes.",
   properties: {
-    title: { type: "string", description: "Architecture title." },
-    sections: {
-      type: "array",
-      description: "One section per supplied template field.",
-      items: {
-        type: "object",
-        description: "An architecture section.",
-        properties: {
-          title: { type: "string", description: "Section title (mirrors the field)." },
-          content: {
-            type: "string",
-            description: "Markdown content for the section.",
-          },
-        },
-      },
-    },
-    tradeoffs: {
-      type: "array",
-      description: "Key trade-offs and recommendations.",
-      items: {
-        type: "object",
-        description: "A trade-off.",
-        properties: {
-          tradeoff: { type: "string", description: "The trade-off." },
-          recommendation: { type: "string", description: "Recommended choice." },
-        },
-      },
-    },
-    risks: stringArray("Architecture risks."),
-    nextSteps: stringArray("Concrete next steps."),
-    openQuestions: stringArray("Open questions and assumptions to confirm."),
+    ...ARCHITECTURE_PROPERTIES,
+    changeSummary: stringArray("Concise bullet list of changes applied."),
   },
 };
 
@@ -133,5 +147,60 @@ export async function btRunArchitecture(
     return normalize(result);
   } catch (error) {
     throw btNormalizeToolError("architecture", error);
+  }
+}
+
+export interface BTArchitectureRefineResult {
+  output: BTArchitectureOutput;
+  changeSummary: string[];
+}
+
+export async function btRefineArchitecture(params: {
+  output: BTArchitectureOutput;
+  instruction: string;
+  history?: Array<{ role: "user" | "assistant"; content: string }>;
+  context?: BTRunContext;
+}): Promise<BTArchitectureRefineResult> {
+  const instruction = params.instruction.trim();
+  if (!instruction) throw new Error("A refinement instruction is required.");
+
+  try {
+    const historyBlock = (params.history ?? [])
+      .slice(-8)
+      .map((message) => `${message.role === "user" ? "User" : "Assistant"}: ${message.content}`)
+      .join("\n");
+
+    const { system, user } = btBuildPrompt({
+      baseSystem: BT_ARCHITECTURE_REFINE_SYSTEM,
+      template: `Apply this refinement instruction to the current architecture:\n\n{{instruction}}`,
+      input: { instruction },
+      context: params.context,
+      extraBlock: [
+        `## Current Architecture\n\n${btStructuredToMarkdown(
+          params.output as unknown as Record<string, unknown>,
+        )}`,
+        historyBlock ? `## Recent Refinement History\n\n${historyBlock}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+    });
+
+    const result = await btGenerateStructured({
+      system,
+      user,
+      schema: ARCHITECTURE_REFINE_SCHEMA,
+      aiConfig: params.context?.aiConfig,
+      temperature: params.context?.aiConfig?.temperature,
+      maxToken: 8000,
+    });
+
+    return {
+      output: normalize(result),
+      changeSummary: toArray(result.changeSummary)
+        .map((item) => item.trim())
+        .filter((item) => item.length > 0),
+    };
+  } catch (error) {
+    throw btNormalizeToolError("architecture-refine", error);
   }
 }

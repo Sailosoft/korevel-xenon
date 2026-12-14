@@ -76,6 +76,11 @@ const GAMER_SCHEMA: HelixAISchemaOptions = {
           contentPlan: stringArray("Content plan."),
           mvp: detailArray("Minimum viable product scope, each with a description."),
           risks: detailArray("Design and production risks, each with a description."),
+          geminiPrompt: {
+            type: "string",
+            description:
+              "A ready-to-paste prompt starting with 'Generate a playable video game...' describing this concept for another AI.",
+          },
         },
       },
     },
@@ -137,6 +142,10 @@ function normalizeIdea(
     contentPlan: toArray(item.contentPlan),
     mvp: toDetails(item.mvp),
     risks: toDetails(item.risks),
+    geminiPrompt:
+      typeof item.geminiPrompt === "string" && item.geminiPrompt.trim()
+        ? item.geminiPrompt.trim()
+        : undefined,
   };
 }
 

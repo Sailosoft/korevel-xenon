@@ -1,11 +1,17 @@
 "use client";
 
 import { AlertTriangle, Search, Stethoscope } from "lucide-react";
-import type { BTDoctorFinding, BTDoctorOutput } from "./BTDoctor.Prompt";
+import type {
+  BTDoctorFinding,
+  BTDoctorOutput,
+  BTDoctorQuestionAnswer,
+} from "./BTDoctor.Prompt";
+import { BTDoctorQuestionAnswerView } from "./BTDoctor.QuestionAnswer";
 
 export interface BTDoctorOutputViewProps {
   output: BTDoctorOutput;
   onSearch: (query: string) => void;
+  onAskQuestion?: (question: string) => Promise<BTDoctorQuestionAnswer>;
 }
 
 function urgencyTone(urgency: string): string {
@@ -32,10 +38,14 @@ function keywordsFor(finding: BTDoctorFinding): string[] {
 export function BTDoctorOutputView({
   output,
   onSearch,
+  onAskQuestion,
 }: BTDoctorOutputViewProps) {
   const findings = Array.isArray(output.findings) ? output.findings : [];
   const considerations = Array.isArray(output.considerations)
     ? output.considerations
+    : [];
+  const possibleConditions = Array.isArray(output.possibleConditions)
+    ? output.possibleConditions
     : [];
   const searchTerms = Array.isArray(output.searchTerms) ? output.searchTerms : [];
 
@@ -139,6 +149,29 @@ export function BTDoctorOutputView({
         </section>
       )}
 
+      {possibleConditions.length > 0 && (
+        <section className="rounded-xl border border-amber-200 bg-amber-50/60 px-4 py-3">
+          <h3 className="mb-2 text-sm font-semibold text-[#2a2118]">
+            Possible conditions to discuss
+          </h3>
+          <p className="mb-2 text-[11px] text-[#8a7960]">
+            Possibilities only — not a diagnosis. Confirm with a qualified
+            clinician.
+          </p>
+          <ul className="flex flex-col gap-1">
+            {possibleConditions.map((condition, index) => (
+              <li
+                key={`${condition}-${index}`}
+                className="flex items-start gap-2 text-sm text-[#5a4630]"
+              >
+                <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-amber-500" />
+                <span>{condition}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {Array.isArray(output.questionsToAsk) && output.questionsToAsk.length > 0 && (
         <section>
           <h3 className="mb-2 text-sm font-semibold text-[#2a2118]">
@@ -148,10 +181,20 @@ export function BTDoctorOutputView({
             {output.questionsToAsk.map((question, index) => (
               <li
                 key={`${question}-${index}`}
-                className="flex items-start gap-2 text-sm text-[#5a4630]"
+                className="flex flex-col gap-1 text-sm text-[#5a4630]"
               >
-                <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-emerald-500" />
-                <span>{question}</span>
+                <span className="flex items-start gap-2">
+                  <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-emerald-500" />
+                  <span>{question}</span>
+                </span>
+                {onAskQuestion && (
+                  <span className="pl-3.5">
+                    <BTDoctorQuestionAnswerView
+                      question={question}
+                      onAsk={onAskQuestion}
+                    />
+                  </span>
+                )}
               </li>
             ))}
           </ul>

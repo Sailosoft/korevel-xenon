@@ -11,6 +11,7 @@ import {
   type BTDoctorFinding,
   type BTDoctorInput,
   type BTDoctorOutput,
+  type BTDoctorQuestionAnswer,
 } from "./BTDoctor.Prompt";
 
 const DOCTOR_SCHEMA: HelixAISchemaOptions = {
@@ -55,6 +56,12 @@ const DOCTOR_SCHEMA: HelixAISchemaOptions = {
       type: "array",
       description: "Possible considerations (not a diagnosis).",
       items: { type: "string", description: "A consideration." },
+    },
+    possibleConditions: {
+      type: "array",
+      description:
+        "Possible diseases or conditions to discuss with a clinician. Frame every item as a possibility, never a diagnosis.",
+      items: { type: "string", description: "A possible condition to discuss." },
     },
     questionsToAsk: {
       type: "array",
@@ -181,6 +188,9 @@ export async function btRunDoctor(
       findings,
       considerations:
         considerations.length > 0 ? considerations : fallbackConsiderations,
+      possibleConditions: toArray(result.possibleConditions)
+        .map((item) => item.trim())
+        .filter((item) => item.length > 0),
       questionsToAsk: toArray(result.questionsToAsk),
       specialistType: toText(result.specialistType),
       urgency: toText(result.urgency),
@@ -191,5 +201,63 @@ export async function btRunDoctor(
     };
   } catch (error) {
     throw btNormalizeToolError("doctor", error);
+  }
+}
+
+const QUESTION_ANSWER_SCHEMA: HelixAISchemaOptions = {
+  name: "bt_doctor_question_answer",
+  description:
+    "A patient-friendly, non-diagnostic answer to one consultation question with caveats and disclaimer.",
+  properties: {
+    answer: {
+      type: "string",
+      description:
+        "Plain-language answer based only on the consultation context, without diagnosing or prescribing.",
+    },
+    caveats: {
+      type: "array",
+      description: "Important limitations or things to confirm with a clinician.",
+      items: { type: "string", description: "A caveat." },
+    },
+    disclaimer: { type: "string", description: "Medical disclaimer." },
+  },
+};
+
+export async function btAnswerDoctorQuestion(params: {
+  question: string;
+  consultationContext: string;
+  context?: BTRunContext;
+}): Promise<BTDoctorQuestionAnswer> {
+  const question = params.question.trim();
+  if (!question) throw new Error("A question is required.");
+
+  try {
+    const { system, user } = btBuildPrompt({
+      baseSystem: `${BT_DOCTOR_SYSTEM}
+
+You are answering a single question about an existing consultation note. Do not diagnose, prescribe, or give medication doses. State uncertainty and encourage discussing the question with a qualified clinician.`,
+      template: `Answer this question:
+{{question}}`,
+      input: { question },
+      context: params.context,
+      extraBlock: `## Consultation context\n\n${params.consultationContext.slice(0, 12_000)}`,
+    });
+
+    const result = await btGenerateStructured({
+      system,
+      user,
+      schema: QUESTION_ANSWER_SCHEMA,
+      aiConfig: params.context?.aiConfig,
+      temperature: params.context?.aiConfig?.temperature,
+      maxToken: 1500,
+    });
+
+    return {
+      answer: toText(result.answer),
+      caveats: toArray(result.caveats),
+      disclaimer: toText(result.disclaimer).trim() || BT_DOCTOR_DISCLAIMER,
+    };
+  } catch (error) {
+    throw btNormalizeToolError("doctor-question", error);
   }
 }

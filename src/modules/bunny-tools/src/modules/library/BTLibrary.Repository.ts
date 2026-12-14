@@ -6,6 +6,7 @@
 import { btDataDB } from "../../BTDataDatabase";
 import type {
   BTRunContext,
+  BTRunVersion,
   BTSavedContentType,
   BTSavedRun,
 } from "../../types/BTTypes";
@@ -20,6 +21,8 @@ export interface BTSaveRunParams {
   agentId?: string | null;
   skillIds?: string[];
   tags?: string[];
+  versions?: BTRunVersion[];
+  currentVersionId?: string;
 }
 
 /** Explicitly save one tool result to the data database. */
@@ -34,6 +37,8 @@ export async function btSaveRun(params: BTSaveRunParams): Promise<BTSavedRun> {
     agentId,
     skillIds,
     tags,
+    versions,
+    currentVersionId,
   } = params;
 
   return btDataDB.savedRunsRepo.create({
@@ -49,7 +54,34 @@ export async function btSaveRun(params: BTSaveRunParams): Promise<BTSavedRun> {
     model: context?.aiConfig?.model,
     starred: 0,
     tags,
+    versions,
+    currentVersionId,
   });
+}
+
+/** Update an existing saved run in place (used when refining a saved output). */
+export async function btUpdateSavedRun(
+  id: string,
+  patch: Partial<
+    Pick<
+      BTSavedRun,
+      "title" | "input" | "output" | "versions" | "currentVersionId"
+    >
+  >,
+): Promise<BTSavedRun | undefined> {
+  return btDataDB.savedRunsRepo.update(id, patch);
+}
+
+/** Append (or replace by id) one version on a saved run. */
+export async function btAppendSavedRunVersion(
+  id: string,
+  version: BTRunVersion,
+  currentVersionId: string,
+): Promise<BTSavedRun | undefined> {
+  const run = await btDataDB.savedRunsRepo.get(id);
+  if (!run) return undefined;
+  const versions = [...(run.versions ?? []).filter((item) => item.id !== version.id), version];
+  return btDataDB.savedRunsRepo.update(id, { versions, currentVersionId });
 }
 
 /** List saved runs, newest first. */

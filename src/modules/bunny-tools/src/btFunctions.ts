@@ -133,7 +133,24 @@ export const BT_LIMITS = {
   gamerIdeas: 5,
   musicPoemSections: 12,
   customWordTarget: 2000,
+  articleWords: 4000,
+  worldRegions: 12,
+  worldMarkers: 40,
+  conversationTurns: 60,
+  meetingActionItems: 50,
+  extractorSections: 40,
+  appEditorFileChars: 30_000,
+  appEditorExcerptChars: 6000,
 } as const;
+
+/** Build a Gemini "start a chat with a prompt" deep link. */
+export function btGeminiPromptUrl(prompt: string): string {
+  return `https://gemini.google.com/app?prompt=${encodeURIComponent(prompt)}`;
+}
+
+/** Chrome extension required for Gemini to auto-submit the prompt query param. */
+export const BT_GEMINI_PROMPT_EXTENSION_URL =
+  "https://chromewebstore.google.com/detail/gemini-url-prompt/kdbgjkfdooaiompgeckjbegnnccchmma";
 
 /** Build a Google search URL for a term (used by RoadMap chips). */
 export function btGoogleSearchUrl(query: string): string {

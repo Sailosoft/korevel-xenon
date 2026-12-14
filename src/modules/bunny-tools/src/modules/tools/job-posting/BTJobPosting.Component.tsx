@@ -3,14 +3,22 @@
 // BTJobPosting.Component.tsx — paste/upload a posting and review the analysis.
 
 import { useRef, useState } from "react";
-import { Upload } from "lucide-react";
+import { Link2, Loader2, Upload } from "lucide-react";
 import { btGetTool } from "../../catalog/BTCatalog.tools";
 import { BT_LIMITS, btErrorMessage } from "../../../btFunctions";
+import { btApiHeaders } from "../../../BTSecurity";
 import { useBTToolContext } from "../../shared/BTToolContext.Hooks";
 import { BTToolContextBar } from "../../shared/BTToolContextBar";
 import { BTToolLayout } from "../../shared/BTToolLayout";
 import { BTSaveBar } from "../../shared/BTSaveBar";
-import { BTField, BTRunButton, BTTextArea } from "../../shared/BTForm";
+import {
+  BTButton,
+  BTField,
+  BTRunButton,
+  BTSelect,
+  BTTextArea,
+  BTTextInput,
+} from "../../shared/BTForm";
 import {
   BT_JOB_POSTING_TEMPLATE,
   type BTJobPostingInput,
@@ -21,17 +29,31 @@ import { BTJobPostingOutputView } from "./BTJobPosting.Output";
 
 const TOOL = btGetTool("job-posting")!;
 
-const EMPTY: BTJobPostingInput = { posting: "", background: "" };
+const EMPTY: BTJobPostingInput = {
+  posting: "",
+  background: "",
+  sourceMode: "content",
+  url: "",
+};
 
 export function BTJobPostingComponent() {
   const [input, setInput] = useState<BTJobPostingInput>(EMPTY);
   const [output, setOutput] = useState<BTJobPostingOutput | null>(null);
   const [running, setRunning] = useState(false);
+  const [scraping, setScraping] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const ctx = useBTToolContext(TOOL, BT_JOB_POSTING_TEMPLATE, []);
 
   const run = async () => {
+    if (!input.posting.trim()) {
+      setError(
+        input.sourceMode === "url"
+          ? "Fetch the content from the URL first, then review the posting."
+          : "Paste the job posting or upload a .txt/.md file.",
+      );
+      return;
+    }
     setRunning(true);
     setError(null);
     try {
@@ -40,6 +62,35 @@ export function BTJobPostingComponent() {
       setError(btErrorMessage(runError));
     } finally {
       setRunning(false);
+    }
+  };
+
+  const scrapeFromUrl = async () => {
+    const url = (input.url ?? "").trim();
+    if (!url) {
+      setError("Enter an Indeed PH or JobStreet PH job URL first.");
+      return;
+    }
+    setScraping(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/bunny-tools/job-posting/scrape", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...btApiHeaders() },
+        body: JSON.stringify({ url }),
+      });
+      const payload = (await response.json().catch(() => null)) as
+        | { content?: string; error?: string }
+        | null;
+      if (!response.ok || !payload?.content) {
+        throw new Error(payload?.error || `Scrape failed (${response.status}).`);
+      }
+      const content = payload.content.slice(0, BT_LIMITS.heavyTextField);
+      setInput((previous) => ({ ...previous, posting: content }));
+    } catch (scrapeError) {
+      setError(btErrorMessage(scrapeError));
+    } finally {
+      setScraping(false);
     }
   };
 
@@ -72,10 +123,55 @@ export function BTJobPostingComponent() {
       onRetry={run}
       input={
         <>
+          <BTField label="Source">
+            <BTSelect
+              value={input.sourceMode ?? "content"}
+              onChange={(event) =>
+                setInput((previous) => ({
+                  ...previous,
+                  sourceMode: event.target.value as "content" | "url",
+                }))
+              }
+              options={[
+                { value: "content", label: "Paste content / upload file" },
+                { value: "url", label: "Fetch from URL (Indeed PH / JobStreet PH)" },
+              ]}
+            />
+          </BTField>
+          {input.sourceMode === "url" && (
+            <div className="rounded-xl border border-[#ece2d0] bg-[#fffdf8] p-3">
+              <BTField
+                label="Job posting URL"
+                hint="Indeed PH (viewjob or posting pages) or https://ph.jobstreet.com/job/{number}"
+              >
+                <BTTextInput
+                  value={input.url ?? ""}
+                  onChange={(event) =>
+                    setInput((previous) => ({ ...previous, url: event.target.value }))
+                  }
+                  placeholder="https://ph.indeed.com/viewjob?jk=… or https://ph.jobstreet.com/job/…"
+                />
+              </BTField>
+              <div className="mt-2 flex justify-end">
+                <BTButton
+                  variant="secondary"
+                  onClick={() => void scrapeFromUrl()}
+                  disabled={scraping || !(input.url ?? "").trim()}
+                >
+                  {scraping ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Link2 className="h-3.5 w-3.5" />
+                  )}
+                  {scraping ? "Fetching…" : "Get content from URL"}
+                </BTButton>
+              </div>
+            </div>
+          )}
           <div className="flex items-center justify-between">
-            <BTField label="Job posting" required>
+            <BTField label="Job posting content" required>
               <span className="text-[11px] text-[#8a7960]">
-                Paste the posting or upload a .txt/.md file.
+                Paste the posting, upload a .txt/.md file, or fetch via URL above.
               </span>
             </BTField>
             <button

@@ -25,6 +25,14 @@ import type {
   BTMentalModelInput,
   BTMentalModelOutput,
 } from "../tools/mental-model/BTMentalModel.Prompt";
+import type { BTArticleOutput } from "../tools/article/BTArticle.Prompt";
+import type { BTWorldBuilderOutput } from "../tools/world-builder/BTWorldBuilder.Prompt";
+import type { BTExtractorOutput } from "../tools/extractor/BTExtractor.Prompt";
+import type { BTTaskBuilderOutput } from "../tools/task-builder/BTTaskBuilder.Prompt";
+import type { BTAppEditorOutput } from "../tools/app-editor/BTAppEditor.Types";
+import type { BTMeetingNotesOutput } from "../tools/meeting-notes/BTMeetingNotes.Prompt";
+import type { BTConversationBuilderOutput } from "../tools/conversation-builder/BTConversationBuilder.Prompt";
+import type { BTDiagramCollection } from "../tools/diagram/BTDiagram.Types";
 
 function BTLoading() {
   return (
@@ -56,10 +64,74 @@ const BTGamerOutputView = dynamic(
   { ssr: false, loading: BTLoading },
 );
 
-const BTArchitectureOutputView = dynamic(
+const BTArchitectureVersionedOutput = dynamic(
   () =>
     import("../tools/architecture/BTArchitecture.Output").then(
-      (module) => module.BTArchitectureOutputView,
+      (module) => module.BTArchitectureVersionedOutput,
+    ),
+  { ssr: false, loading: BTLoading },
+);
+
+const BTDiagramOutputView = dynamic(
+  () =>
+    import("../tools/diagram/BTDiagram.Output").then(
+      (module) => module.BTDiagramOutputView,
+    ),
+  { ssr: false, loading: BTLoading },
+);
+
+const BTArticleOutputView = dynamic(
+  () =>
+    import("../tools/article/BTArticle.Output").then(
+      (module) => module.BTArticleOutputView,
+    ),
+  { ssr: false, loading: BTLoading },
+);
+
+const BTWorldBuilderOutputView = dynamic(
+  () =>
+    import("../tools/world-builder/BTWorldBuilder.Output").then(
+      (module) => module.BTWorldBuilderOutputView,
+    ),
+  { ssr: false, loading: BTLoading },
+);
+
+const BTExtractorOutputView = dynamic(
+  () =>
+    import("../tools/extractor/BTExtractor.Output").then(
+      (module) => module.BTExtractorOutputView,
+    ),
+  { ssr: false, loading: BTLoading },
+);
+
+const BTTaskBuilderOutputView = dynamic(
+  () =>
+    import("../tools/task-builder/BTTaskBuilder.Output").then(
+      (module) => module.BTTaskBuilderOutputView,
+    ),
+  { ssr: false, loading: BTLoading },
+);
+
+const BTAppEditorOutputView = dynamic(
+  () =>
+    import("../tools/app-editor/BTAppEditor.Output").then(
+      (module) => module.BTAppEditorOutputView,
+    ),
+  { ssr: false, loading: BTLoading },
+);
+
+const BTMeetingNotesOutputView = dynamic(
+  () =>
+    import("../tools/meeting-notes/BTMeetingNotes.Output").then(
+      (module) => module.BTMeetingNotesOutputView,
+    ),
+  { ssr: false, loading: BTLoading },
+);
+
+const BTConversationBuilderOutputView = dynamic(
+  () =>
+    import("../tools/conversation-builder/BTConversationBuilder.Output").then(
+      (module) => module.BTConversationBuilderOutputView,
     ),
   { ssr: false, loading: BTLoading },
 );
@@ -177,8 +249,104 @@ export function BTSavedOutputView({ run }: BTSavedOutputViewProps) {
     case "architecture":
       if (btHasArray(record, "sections") && btHasArray(record, "tradeoffs")) {
         return (
-          <BTArchitectureOutputView
+          <BTArchitectureVersionedOutput
             output={output as unknown as BTArchitectureOutput}
+            versions={run.versions}
+            currentVersionId={run.currentVersionId}
+          />
+        );
+      }
+      break;
+
+    case "diagram":
+      if (btHasArray(record, "diagrams")) {
+        return (
+          <BTDiagramOutputView
+            output={output as unknown as BTDiagramCollection}
+          />
+        );
+      }
+      break;
+
+    case "article":
+      if (
+        record &&
+        btHasArray(record, "sections") &&
+        typeof record.slug === "string"
+      ) {
+        return (
+          <BTArticleOutputView output={output as unknown as BTArticleOutput} />
+        );
+      }
+      break;
+
+    case "world-builder":
+      if (
+        record &&
+        btHasArray(record, "regions") &&
+        record.map &&
+        typeof record.map === "object" &&
+        !Array.isArray(record.map)
+      ) {
+        return (
+          <BTWorldBuilderOutputView
+            output={output as unknown as BTWorldBuilderOutput}
+          />
+        );
+      }
+      break;
+
+    case "extractor":
+      if (
+        record &&
+        typeof record.mode === "string" &&
+        btHasArray(record, "sections")
+      ) {
+        return (
+          <BTExtractorOutputView output={output as unknown as BTExtractorOutput} />
+        );
+      }
+      break;
+
+    case "task-builder":
+      if (record && btHasArray(record, "steps") && btHasArray(record, "checklist")) {
+        return (
+          <BTTaskBuilderOutputView
+            output={output as unknown as BTTaskBuilderOutput}
+          />
+        );
+      }
+      break;
+
+    case "app-editor":
+      if (
+        record &&
+        record.files &&
+        typeof record.files === "object" &&
+        !Array.isArray(record.files)
+      ) {
+        return (
+          <BTAppEditorOutputView output={output as unknown as BTAppEditorOutput} />
+        );
+      }
+      break;
+
+    case "meeting-notes":
+      if (record && btHasArray(record, "actionItems")) {
+        return (
+          <BTMeetingNotesOutputView
+            output={output as unknown as BTMeetingNotesOutput}
+            title={run.title}
+          />
+        );
+      }
+      break;
+
+    case "conversation-builder":
+      if (record && btHasArray(record, "messages") && btHasArray(record, "participants")) {
+        return (
+          <BTConversationBuilderOutputView
+            output={output as unknown as BTConversationBuilderOutput}
           />
         );
       }

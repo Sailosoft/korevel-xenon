@@ -11,6 +11,41 @@ export type BTDiagramType =
 
 export type BTDiagramDirection = "TB" | "TD" | "BT" | "RL" | "LR";
 
+export type BTDiagramComplexity = "compact" | "balanced" | "detailed";
+
+export const BT_DIAGRAM_COMPLEXITIES: Array<{
+  value: BTDiagramComplexity;
+  label: string;
+  maxNodes: number;
+  maxEdges: number;
+  instruction: string;
+}> = [
+  {
+    value: "compact",
+    label: "Compact (about 5–10 nodes)",
+    maxNodes: 10,
+    maxEdges: 20,
+    instruction: "Keep it compact and high-level: about 5–10 nodes.",
+  },
+  {
+    value: "balanced",
+    label: "Balanced (about 10–25 nodes)",
+    maxNodes: 25,
+    maxEdges: 50,
+    instruction: "Balance clarity and detail: about 10–25 nodes.",
+  },
+  {
+    value: "detailed",
+    label: "Detailed (about 25–40 nodes)",
+    maxNodes: 40,
+    maxEdges: 80,
+    instruction:
+      "Be thorough and detailed: about 25–40 nodes, including supporting components and flows.",
+  },
+];
+
+export const BT_DIAGRAM_COMPLEXITY_DEFAULT: BTDiagramComplexity = "balanced";
+
 export interface BTDiagramNode {
   id: string;
   label: string;
@@ -30,6 +65,19 @@ export interface BTDiagramConfig {
   title: string;
   nodes: BTDiagramNode[];
   edges: BTDiagramEdge[];
+}
+
+export interface BTDiagramCollection {
+  diagrams: BTDiagramConfig[];
+}
+
+export function btDiagramComplexity(
+  value?: string,
+): (typeof BT_DIAGRAM_COMPLEXITIES)[number] {
+  return (
+    BT_DIAGRAM_COMPLEXITIES.find((item) => item.value === value) ??
+    BT_DIAGRAM_COMPLEXITIES[1]
+  );
 }
 
 export const BT_DIAGRAM_TYPES: Array<{ value: BTDiagramType; label: string }> = [

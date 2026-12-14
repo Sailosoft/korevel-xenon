@@ -11,13 +11,16 @@ import { BTToolLayout } from "../../shared/BTToolLayout";
 import { BTSaveBar } from "../../shared/BTSaveBar";
 import {
   BTField,
-  BTNumberInput,
   BTRunButton,
+  BTSelect,
+  BTSlider,
   BTTextArea,
 } from "../../shared/BTForm";
 import {
+  BT_BRAINSTORM_MODES,
   BT_BRAINSTORM_TEMPLATE,
   type BTBrainStormInput,
+  type BTBrainStormMode,
   type BTBrainStormOutput,
 } from "./BTBrainStorm.Prompt";
 import { btRunBrainStorm } from "./BTBrainStorm.Server";
@@ -31,22 +34,41 @@ export function BTBrainStormComponent() {
     topic: "",
     constraints: "",
     ideaCount: 12,
+    mode: "divergent",
+    steeringNotes: "",
+    previousIdeas: "",
   });
   const [output, setOutput] = useState<BTBrainStormOutput | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ctx = useBTToolContext(TOOL, BT_BRAINSTORM_TEMPLATE, KNOWN_VALUES);
 
-  const run = async () => {
+  const summarizeOutput = (result: BTBrainStormOutput): string =>
+    JSON.stringify(result).slice(0, 6000);
+
+  const runWith = async (override?: Partial<BTBrainStormInput>) => {
     setRunning(true);
     setError(null);
     try {
-      setOutput(await btRunBrainStorm(input, ctx.context));
+      const nextInput = { ...input, ...override };
+      setOutput(await btRunBrainStorm(nextInput, ctx.context));
     } catch (runError) {
       setError(btErrorMessage(runError));
     } finally {
       setRunning(false);
     }
+  };
+
+  const run = () => void runWith();
+
+  const followUp = (prompt: string) => {
+    const previousIdeas = output ? summarizeOutput(output) : "";
+    setInput((previous) => ({
+      ...previous,
+      steeringNotes: prompt,
+      previousIdeas,
+    }));
+    void runWith({ steeringNotes: prompt, previousIdeas });
   };
 
   return (
@@ -89,17 +111,47 @@ export function BTBrainStormComponent() {
               placeholder="Budget, time, audience, technologies, hard limits…"
             />
           </BTField>
-          <BTField label="Idea count" hint={`Max ${BT_LIMITS.brainstormIdeas}`}>
-            <BTNumberInput
-              value={input.ideaCount}
-              min={3}
-              max={BT_LIMITS.brainstormIdeas}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <BTField label="Session mode">
+              <BTSelect
+                value={input.mode ?? "divergent"}
+                onChange={(event) =>
+                  setInput((previous) => ({
+                    ...previous,
+                    mode: event.target.value as BTBrainStormMode,
+                  }))
+                }
+                options={BT_BRAINSTORM_MODES.map((mode) => ({
+                  value: mode.value,
+                  label: mode.label,
+                }))}
+              />
+            </BTField>
+            <BTField label="Idea count" hint={`Max ${BT_LIMITS.brainstormIdeas}`}>
+              <BTSlider
+                value={input.ideaCount}
+                min={3}
+                max={BT_LIMITS.brainstormIdeas}
+                onChange={(event) =>
+                  setInput((previous) => ({
+                    ...previous,
+                    ideaCount: Number(event.target.value),
+                  }))
+                }
+              />
+            </BTField>
+          </div>
+          <BTField label="Steering notes / focus" hint="Optional: steer a follow-up or iteration.">
+            <BTTextArea
+              value={input.steeringNotes ?? ""}
               onChange={(event) =>
                 setInput((previous) => ({
                   ...previous,
-                  ideaCount: Number(event.target.value),
+                  steeringNotes: event.target.value,
                 }))
               }
+              className="min-h-20"
+              placeholder='e.g. "Double down on Cluster 2" or "Exclude anything needing approvals"'
             />
           </BTField>
           <div className="flex justify-end">
@@ -114,7 +166,7 @@ export function BTBrainStormComponent() {
       }
       output={
         output ? (
-          <BTBrainStormOutputView output={output} />
+          <BTBrainStormOutputView output={output} onFollowUp={followUp} />
         ) : (
           <div className="flex min-h-48 items-center justify-center p-6 text-sm text-[#8a7960]">
             Run the tool to see output here.

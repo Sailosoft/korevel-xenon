@@ -4,6 +4,12 @@
 // chip groups for mechanics, MVP, and risks.
 
 import { useState } from "react";
+import { Check, Copy, ExternalLink, Info } from "lucide-react";
+import {
+  BT_GEMINI_PROMPT_EXTENSION_URL,
+  btGeminiPromptUrl,
+} from "../../../btFunctions";
+import { btCopyText } from "../../../btFunctions.export";
 import type {
   BTGamerDetail,
   BTGamerIdeaConcept,
@@ -42,6 +48,60 @@ function DetailGroup({
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+function GeminiPromptBox({ prompt }: { prompt: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="rounded-xl border border-violet-200 bg-violet-50/50 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="text-[11px] font-semibold uppercase tracking-wide text-violet-800">
+          Generate this game with AI
+        </h4>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={async () => {
+              if (await btCopyText(prompt)) {
+                setCopied(true);
+                window.setTimeout(() => setCopied(false), 1600);
+              }
+            }}
+            className="flex items-center gap-1 rounded-lg border border-violet-200 bg-white px-2 py-1 text-[11px] font-medium text-violet-800 hover:bg-violet-100"
+          >
+            {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+            {copied ? "Copied" : "Copy prompt"}
+          </button>
+          <a
+            href={btGeminiPromptUrl(prompt)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-1 rounded-lg bg-violet-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-violet-500"
+          >
+            <ExternalLink className="h-3 w-3" /> Open in Gemini
+          </a>
+        </div>
+      </div>
+      <p className="mt-2 whitespace-pre-wrap rounded-lg bg-white p-2 text-xs text-[#5a4630]">
+        {prompt}
+      </p>
+      <p className="mt-2 flex items-start gap-1.5 text-[11px] text-[#7a6547]">
+        <Info className="mt-0.5 h-3 w-3 flex-shrink-0" />
+        <span>
+          To auto-fill the prompt in Gemini from the link, install the{" "}
+          <a
+            href={BT_GEMINI_PROMPT_EXTENSION_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-violet-700 underline"
+          >
+            Gemini URL Prompt extension
+          </a>
+          . Without it, Gemini opens normally — use Copy prompt and paste it.
+        </span>
+      </p>
     </div>
   );
 }
@@ -108,6 +168,8 @@ function IdeaDetail({ idea }: { idea: BTGamerIdeaConcept }) {
           </ul>
         </div>
       )}
+
+      {idea.geminiPrompt && <GeminiPromptBox prompt={idea.geminiPrompt} />}
     </div>
   );
 }

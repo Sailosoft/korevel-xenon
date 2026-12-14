@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -30,8 +30,9 @@ import {
   BT_DOCTOR_TEMPLATE,
   type BTDoctorInput,
   type BTDoctorOutput,
+  type BTDoctorQuestionAnswer,
 } from "./BTDoctor.Prompt";
-import { btRunDoctor } from "./BTDoctor.Server";
+import { btAnswerDoctorQuestion, btRunDoctor } from "./BTDoctor.Server";
 import {
   BT_HEALTH_AI_CONSENT_KEY,
   btBuildChartSummary,
@@ -111,6 +112,7 @@ export function BTDoctorConsultationPage({
       return false;
     }
   });
+  const pendingConsentAction = useRef<(() => void) | null>(null);
   const ctx = useBTToolContext(TOOL, BT_DOCTOR_TEMPLATE, KNOWN_VALUES);
 
   const selectedRecords = useMemo(() => {
@@ -153,16 +155,21 @@ export function BTDoctorConsultationPage({
     }
   };
 
+  const requireConsent = (action: () => void) => {
+    if (consentReady) {
+      action();
+      return;
+    }
+    pendingConsentAction.current = action;
+    setConsentOpen(true);
+  };
+
   const run = () => {
     if (!input.concerns.trim() && !input.symptoms.trim()) {
       setError("Describe at least one concern or symptom.");
       return;
     }
-    if (!consentReady) {
-      setConsentOpen(true);
-      return;
-    }
-    void executeRun();
+    requireConsent(() => void executeRun());
   };
 
   const acceptConsent = () => {
@@ -173,8 +180,30 @@ export function BTDoctorConsultationPage({
     }
     setConsentReady(true);
     setConsentOpen(false);
-    void executeRun();
+    const action = pendingConsentAction.current;
+    pendingConsentAction.current = null;
+    if (action) {
+      action();
+    } else {
+      void executeRun();
+    }
   };
+
+  const askQuestion = (question: string): Promise<BTDoctorQuestionAnswer> =>
+    new Promise((resolve, reject) => {
+      requireConsent(() => {
+        const consultationContext = output
+          ? JSON.stringify(output).slice(0, 12_000)
+          : "";
+        void btAnswerDoctorQuestion({
+          question,
+          consultationContext,
+          context: ctx.context,
+        })
+          .then(resolve)
+          .catch(reject);
+      });
+    });
 
   const save = async () => {
     if (!output || !patient) return;
@@ -474,6 +503,7 @@ export function BTDoctorConsultationPage({
                   <BTDoctorOutputView
                     output={output}
                     onSearch={(query) => setSearchQuery(query)}
+                    onAskQuestion={askQuestion}
                   />
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#ece2d0] pt-3">
@@ -517,7 +547,10 @@ export function BTDoctorConsultationPage({
         <BTDoctorConsentModal
           open
           onAccept={acceptConsent}
-          onCancel={() => setConsentOpen(false)}
+          onCancel={() => {
+            pendingConsentAction.current = null;
+            setConsentOpen(false);
+          }}
         />
       )}
     </div>

@@ -82,3 +82,6 @@ export const BT_ARCHITECTURE_TEMPLATE = `Design a system architecture for this c
 Address every template field supplied in the input. Choose sensible defaults where details are missing, state the assumption, and keep the design proportional to the concept.`;
 
 export const BT_ARCHITECTURE_CHAT_SYSTEM = `You are the Architecture Builder's refinement assistant. Answer questions about the current architecture, propose concrete improvements, and explain trade-offs. Keep answers focused, practical, and consistent with the generated architecture. If a proposal changes the architecture, describe exactly which components or flows change.`;
+
+export const BT_ARCHITECTURE_REFINE_SYSTEM = `You are the Architecture Builder's refinement assistant. Apply the user's requested change directly to the current architecture and return the complete updated architecture in the same structure (title, sections, tradeoffs, risks, nextSteps, openQuestions), plus a concise changeSummary list. Preserve unaffected sections faithfully; only change what the instruction implies. If the instruction is ambiguous, make the most reasonable assumption and note it in changeSummary. Keep the architecture coherent, pragmatic, and proportional to the concept.`;
+
