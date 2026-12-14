@@ -67,7 +67,7 @@ export function BTDoctorSearchModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#ece2d0] bg-white shadow-xl"
+        className="flex h-[90vh] max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#ece2d0] bg-white shadow-xl"
         onClick={(event) => event.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -127,10 +127,10 @@ export function BTDoctorSearchModal({
             title={`Google search results for ${active}`}
             loading="lazy"
             referrerPolicy="no-referrer"
-            className="h-[58vh] w-full flex-1 border-0 bg-white"
+            className="min-h-[70vh] w-full flex-1 border-0 bg-white"
           />
         ) : (
-          <div className="flex h-[58vh] items-center justify-center text-sm text-[#8a7960]">
+          <div className="flex min-h-[70vh] flex-1 items-center justify-center text-sm text-[#8a7960]">
             Enter a keyword to search.
           </div>
         )}

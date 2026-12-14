@@ -28,6 +28,8 @@ import {
   type BTDiagramInput,
 } from "./BTDiagram.Prompt";
 import {
+  BT_DIAGRAM_COMPLEXITIES,
+  BT_DIAGRAM_COMPLEXITY_DEFAULT,
   BT_DIAGRAM_DIRECTIONS,
   BT_DIAGRAM_TYPES,
   btToMermaid,
@@ -36,22 +38,32 @@ import {
 import { btRunDiagram } from "./BTDiagram.Server";
 
 const TOOL = btGetTool("diagram")!;
-const KNOWN_VALUES = ["description", "diagramType", "direction"];
+const KNOWN_VALUES = [
+  "description",
+  "diagramType",
+  "direction",
+  "complexity",
+  "splitProcesses",
+];
 
 const EMPTY: BTDiagramInput = {
   description: "",
   diagramType: "flowchart",
   direction: "TD",
+  complexity: BT_DIAGRAM_COMPLEXITY_DEFAULT,
+  splitProcesses: false,
 };
 
 export function BTDiagramComponent() {
   const [input, setInput] = useState<BTDiagramInput>(EMPTY);
-  const [config, setConfig] = useState<BTDiagramConfig | null>(null);
+  const [diagrams, setDiagrams] = useState<BTDiagramConfig[]>([]);
+  const [activeIndex, setActiveIndex] = useState(0);
   const [running, setRunning] = useState(false);
   const [downloadingSvg, setDownloadingSvg] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ctx = useBTToolContext(TOOL, BT_DIAGRAM_TEMPLATE, KNOWN_VALUES);
 
+  const config = diagrams[Math.min(activeIndex, Math.max(0, diagrams.length - 1))] ?? null;
   const mermaid = useMemo(() => (config ? btToMermaid(config) : ""), [config]);
 
   const run = async () => {
@@ -59,7 +71,8 @@ export function BTDiagramComponent() {
     setError(null);
     try {
       const result = await btRunDiagram(input, ctx.context);
-      setConfig(result);
+      setDiagrams(result.diagrams);
+      setActiveIndex(0);
     } catch (runError) {
       setError(btErrorMessage(runError));
     } finally {
@@ -97,6 +110,16 @@ export function BTDiagramComponent() {
       setDownloadingSvg(false);
     }
   };
+
+  const savedOutput =
+    diagrams.length > 1 ? { diagrams } : mermaid;
+  const savedTitle = config?.title || "Diagram";
+  const combinedMermaid =
+    diagrams.length > 1
+      ? diagrams
+          .map((diagram) => `%% ${diagram.title || "Diagram"}\n${btToMermaid(diagram)}`)
+          .join("\n\n")
+      : undefined;
 
   return (
     <BTToolLayout
@@ -154,6 +177,35 @@ export function BTDiagramComponent() {
               />
             </BTField>
           </div>
+          <BTField label="Complexity / size" hint="Optional — controls diagram length.">
+            <BTSelect
+              value={input.complexity ?? BT_DIAGRAM_COMPLEXITY_DEFAULT}
+              onChange={(event) =>
+                setInput((previous) => ({
+                  ...previous,
+                  complexity: event.target.value,
+                }))
+              }
+              options={BT_DIAGRAM_COMPLEXITIES.map((item) => ({
+                value: item.value,
+                label: item.label,
+              }))}
+            />
+          </BTField>
+          <label className="flex items-center gap-2 text-xs font-medium text-[#5a4630]">
+            <input
+              type="checkbox"
+              checked={Boolean(input.splitProcesses)}
+              onChange={(event) =>
+                setInput((previous) => ({
+                  ...previous,
+                  splitProcesses: event.target.checked,
+                }))
+              }
+              className="accent-amber-500"
+            />
+            Generate a separate diagram for each process described
+          </label>
           <div className="flex justify-end">
             <BTRunButton
               running={running}
@@ -166,6 +218,24 @@ export function BTDiagramComponent() {
       }
       output={
         <div className="bt-diagram-surface min-h-56">
+          {diagrams.length > 1 && (
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              {diagrams.map((item, itemIndex) => (
+                <button
+                  key={`${item.title}-${itemIndex}`}
+                  type="button"
+                  onClick={() => setActiveIndex(itemIndex)}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
+                    itemIndex === activeIndex
+                      ? "bg-amber-500 text-[#2a2118]"
+                      : "bg-amber-500/10 text-[#7a6547] hover:bg-amber-500/20"
+                  }`}
+                >
+                  {item.title || `Diagram ${itemIndex + 1}`}
+                </button>
+              ))}
+            </div>
+          )}
           <BTOutputView
             output={mermaid || null}
             contentType="mermaid"
@@ -177,6 +247,7 @@ export function BTDiagramComponent() {
         config ? (
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8a7960]">
             <span>
+              {diagrams.length > 1 ? `${activeIndex + 1}/${diagrams.length} · ` : ""}
               {config.nodes.length} node(s) · {config.edges.length} edge(s) ·{" "}
               {config.type} · {config.direction}
             </span>
@@ -194,7 +265,7 @@ export function BTDiagramComponent() {
                 onClick={() =>
                   btDownloadJson(
                     btExportFilename(config.title || "diagram", "json"),
-                    config,
+                    diagrams.length > 1 ? { diagrams } : config,
                   )
                 }
               >
@@ -208,13 +279,14 @@ export function BTDiagramComponent() {
         config ? (
           <BTSaveBar
             tool={TOOL}
-            title={config.title || "Diagram"}
+            title={savedTitle}
             input={input as unknown as Record<string, unknown>}
-            output={mermaid}
+            output={savedOutput as unknown as Record<string, unknown> | string}
             contentType="mermaid"
             context={ctx.context}
             agentId={ctx.agentId}
             skillIds={ctx.skillIds}
+            exportText={combinedMermaid}
           />
         ) : null
       }

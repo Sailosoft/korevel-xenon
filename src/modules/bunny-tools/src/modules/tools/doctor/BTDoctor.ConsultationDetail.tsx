@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -21,7 +21,14 @@ import {
   btOutputToText,
 } from "../../../btFunctions.export";
 import { btErrorMessage } from "../../../btFunctions";
-import type { BTDoctorOutput } from "./BTDoctor.Prompt";
+import type {
+  BTDoctorOutput,
+  BTDoctorQuestionAnswer,
+} from "./BTDoctor.Prompt";
+import { btAnswerDoctorQuestion } from "./BTDoctor.Server";
+import { BT_HEALTH_AI_CONSENT_KEY } from "./BTDoctor.Functions";
+import { BTDoctorConsentModal } from "./BTDoctor.ConsentModal";
+import type { HelixAIProvider } from "@/src/modules/helix";
 import {
   btDeleteConsultation,
   btGetConsultation,
@@ -63,6 +70,29 @@ export function BTDoctorConsultationDetailPage({
   const [searchQuery, setSearchQuery] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [consentOpen, setConsentOpen] = useState(false);
+  const [consentReady, setConsentReady] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return window.localStorage.getItem(BT_HEALTH_AI_CONSENT_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const pendingConsentAction = useRef<(() => void) | null>(null);
+
+  const acceptConsent = () => {
+    try {
+      window.localStorage.setItem(BT_HEALTH_AI_CONSENT_KEY, "1");
+    } catch {
+      // Storage may be unavailable; consent still applies to this session.
+    }
+    setConsentReady(true);
+    setConsentOpen(false);
+    const action = pendingConsentAction.current;
+    pendingConsentAction.current = null;
+    action?.();
+  };
 
   const includedRecords = useMemo(() => {
     if (!data?.consultation) return [];
@@ -109,6 +139,33 @@ export function BTDoctorConsultationDetailPage({
     { label: "Symptoms", value: savedInput.symptoms },
     { label: "History and notes", value: savedInput.history },
   ].filter((block) => typeof block.value === "string" && block.value.trim());
+
+  const askQuestion = (question: string): Promise<BTDoctorQuestionAnswer> =>
+    new Promise((resolve, reject) => {
+      const action = () => {
+        const runContext = consultation.provider
+          ? {
+              aiConfig: {
+                provider: consultation.provider as HelixAIProvider,
+                model: consultation.model,
+              },
+            }
+          : undefined;
+        void btAnswerDoctorQuestion({
+          question,
+          consultationContext: JSON.stringify(consultation.output).slice(0, 12_000),
+          context: runContext,
+        })
+          .then(resolve)
+          .catch(reject);
+      };
+      if (consentReady) {
+        action();
+        return;
+      }
+      pendingConsentAction.current = action;
+      setConsentOpen(true);
+    });
 
   const copy = async () => {
     if (await btCopyText(text)) {
@@ -249,6 +306,7 @@ export function BTDoctorConsultationDetailPage({
           <BTDoctorOutputView
             output={output}
             onSearch={(query) => setSearchQuery(query)}
+            onAskQuestion={askQuestion}
           />
         </div>
       </section>
@@ -289,6 +347,16 @@ export function BTDoctorConsultationDetailPage({
           key={searchQuery}
           query={searchQuery}
           onClose={() => setSearchQuery(null)}
+        />
+      )}
+      {consentOpen && (
+        <BTDoctorConsentModal
+          open
+          onAccept={acceptConsent}
+          onCancel={() => {
+            pendingConsentAction.current = null;
+            setConsentOpen(false);
+          }}
         />
       )}
     </div>

@@ -7,16 +7,18 @@ import type { HelixAISchemaOptions } from "@/src/modules/helix/src/HelixAISchema
 import type { BTRunContext } from "../../../types/BTTypes";
 import { btBuildPrompt, btNormalizeToolError } from "../BTShared.Server";
 import {
+  BT_BRAINSTORM_MODES,
   BT_BRAINSTORM_SYSTEM,
   BT_BRAINSTORM_TEMPLATE,
   type BTBrainStormInput,
+  type BTBrainStormMode,
   type BTBrainStormOutput,
 } from "./BTBrainStorm.Prompt";
 import { BT_LIMITS } from "../../../btFunctions";
 
 const BRAINSTORM_SCHEMA: HelixAISchemaOptions = {
   name: "bt_brainstorm",
-  description: "Clustered ideas, wildcards, and next experiments.",
+  description: "Clustered ideas, wildcards, next experiments, and follow-ups.",
   properties: {
     themeClusters: {
       type: "array",
@@ -62,11 +64,25 @@ const BRAINSTORM_SCHEMA: HelixAISchemaOptions = {
         properties: {
           experiment: { type: "string", description: "The experiment." },
           successMetric: { type: "string", description: "How success is measured." },
+          timebox: { type: "string", description: "Timebox for the experiment." },
+          falsification: {
+            type: "string",
+            description: "Condition that proves the hypothesis wrong.",
+          },
         },
       },
     },
+    followUpPrompts: {
+      type: "array",
+      description: "Clickable next follow-up directions.",
+      items: { type: "string", description: "A follow-up prompt." },
+    },
   },
 };
+
+function toText(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
 
 export async function btRunBrainStorm(
   input: BTBrainStormInput,
@@ -74,13 +90,26 @@ export async function btRunBrainStorm(
 ): Promise<BTBrainStormOutput> {
   if (!input.topic.trim()) throw new Error("A topic is required.");
   const ideaCount = Math.max(3, Math.min(BT_LIMITS.brainstormIdeas, input.ideaCount || 12));
+  const mode = (input.mode ?? "divergent") as BTBrainStormMode;
+  const modeConfig = BT_BRAINSTORM_MODES.find((item) => item.value === mode) ?? BT_BRAINSTORM_MODES[0];
+  const steering = input.steeringNotes?.trim();
+  const previous = input.previousIdeas?.trim();
 
   try {
+    const extraBlocks = [
+      `## Session Mode\n\n${modeConfig.label}: ${modeConfig.instruction}`,
+      steering ? `## Steering Notes / Focus\n\n${steering}` : "",
+      previous ? `## Prior Ideas / Output Context\n\n${previous}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+
     const { system, user } = btBuildPrompt({
       baseSystem: BT_BRAINSTORM_SYSTEM,
       template: BT_BRAINSTORM_TEMPLATE,
       input: { topic: input.topic, constraints: input.constraints, ideaCount },
       context,
+      extraBlock: extraBlocks,
     });
 
     const result = await btGenerateStructured({
@@ -134,7 +163,16 @@ export async function btRunBrainStorm(
               experiment: typeof item.experiment === "string" ? item.experiment : "",
               successMetric:
                 typeof item.successMetric === "string" ? item.successMetric : "",
+              timebox: toText(item.timebox) || undefined,
+              falsification: toText(item.falsification) || undefined,
             }))
+        : [],
+      followUpPrompts: Array.isArray(result.followUpPrompts)
+        ? result.followUpPrompts
+            .filter((item): item is string => typeof item === "string")
+            .map((item) => item.trim())
+            .filter((item) => item.length > 0)
+            .slice(0, 6)
         : [],
     };
   } catch (error) {

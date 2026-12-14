@@ -175,6 +175,9 @@ export function BTLibraryComponent() {
                     {tool?.shortName ?? run.toolId} · {run.contentType} ·{" "}
                     {new Date(run.createdAt).toLocaleString()}
                     {run.provider ? ` · ${run.provider}/${run.model ?? ""}` : ""}
+                    {(run.versions?.length ?? 0) > 1
+                      ? ` · ${run.versions!.length} versions`
+                      : ""}
                   </p>
                 </button>
                 <button

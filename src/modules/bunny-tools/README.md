@@ -80,22 +80,31 @@ the selected text to the configured AI provider.
 2. **`starred` is numeric.** IndexedDB cannot use booleans as keys, so
    `BTSavedRun.starred` is `0 | 1` and safe to index. `tags` is unindexed.
 
-## Tool catalog (12 tools)
+## Tool catalog (21 tools)
 
 | # | Tool | Route | Mode |
 |---|---|---|---|
 | 1 | Email | `/modules/bunny-tools/email` | structured |
 | 2 | Diagram | `/modules/bunny-tools/diagram` | structured |
-| 3 | Job Posting | `/modules/bunny-tools/job-posting` | structured |
-| 4 | Architecture | `/modules/bunny-tools/architecture` | structured + chat |
+| 3 | Job Posting | `/modules/bunny-tools/job-posting` | structured (paste/upload/URL scrape) |
+| 4 | Architecture | `/modules/bunny-tools/architecture` | structured + floating refinement + versions |
 | 5 | Mock Data | `/modules/bunny-tools/mock-data` | structured |
 | 6 | OCR | `/modules/bunny-tools/ocr` | structured |
-| 7 | BrainStorm | `/modules/bunny-tools/brainstorm` | structured |
+| 7 | BrainStorm | `/modules/bunny-tools/brainstorm` | structured (slider, modes, follow-ups) |
 | 8 | RoadMap | `/modules/bunny-tools/roadmap` | structured |
 | 9 | Music & Poem | `/modules/bunny-tools/music-poem` | text |
 | 10 | Mental Model | `/modules/bunny-tools/mental-model` | structured |
 | 11 | Doctor | `/modules/bunny-tools/doctor` | structured |
-| 12 | Gamer | `/modules/bunny-tools/gamer` | structured |
+| 12 | Gamer | `/modules/bunny-tools/gamer` | structured (Gemini prompt link) |
+| 13 | Article | `/modules/bunny-tools/article` | structured |
+| 14 | WorldBuilder | `/modules/bunny-tools/world-builder` | structured + canvas map |
+| 15 | Extractor | `/modules/bunny-tools/extractor` | structured (mode registry) |
+| 16 | Task Builder | `/modules/bunny-tools/task-builder` | structured |
+| 17 | Prompt Refiner | `/modules/bunny-tools/prompt-refiner` | structured + versions |
+| 18 | App Editor | `/modules/bunny-tools/app-editor` | structured + sandboxed preview |
+| 19 | Regex Generator | `/modules/bunny-tools/regex-generator` | structured + live tester |
+| 20 | Meeting Notes | `/modules/bunny-tools/meeting-notes` | structured |
+| 21 | Conversation Builder | `/modules/bunny-tools/conversation-builder` | structured |
 
 ## Routes
 
@@ -180,6 +189,7 @@ convention: `bubble`/`list` hold newline-separated items, `json` holds
 ```
 POST /api/bunny-tools/chat/stream         Architecture chat (streaming)
 POST /api/bunny-tools/ocr/extract         image → structured records
+POST /api/bunny-tools/job-posting/scrape  allowlisted Indeed PH / JobStreet PH job URL fetch
 ```
 
 Both routes re-validate `x-bunny-tools-token` and rely on `src/proxy.ts` for

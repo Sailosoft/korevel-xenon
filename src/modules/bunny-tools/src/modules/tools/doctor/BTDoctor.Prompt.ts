@@ -18,11 +18,19 @@ export interface BTDoctorOutput {
   summary: string;
   findings: BTDoctorFinding[];
   considerations?: string[];
+  /** Possible conditions to discuss with a clinician — never a diagnosis. */
+  possibleConditions?: string[];
   questionsToAsk: string[];
   specialistType: string;
   urgency: string;
   redFlags: string[];
   searchTerms: string[];
+  disclaimer: string;
+}
+
+export interface BTDoctorQuestionAnswer {
+  answer: string;
+  caveats: string[];
   disclaimer: string;
 }
 
@@ -39,4 +47,6 @@ Chief concern: {{concerns}}
 Symptoms: {{symptoms}}
 History: {{history}}
 
-Return a neutral summary, findings with detail and 1-4 search keywords each, possible considerations (not a diagnosis), questions to ask, the type of clinician or facility to see, an urgency level with reasoning, red flags to watch for, a flat list of search terms, and a disclaimer.`;
+Return a neutral summary, findings with detail and 1-4 search keywords each, possible considerations (not a diagnosis), possible conditions/diseases to discuss with a clinician (explicitly framed as possibilities, never confirmed), questions to ask, the type of clinician or facility to see, an urgency level with reasoning, red flags to watch for, a flat list of search terms, and a disclaimer.
+
+For the AI question-answer feature: answer the user's question in plain, neutral terms based on the consultation context, avoid diagnosing or prescribing, list caveats, and always include the disclaimer.`;

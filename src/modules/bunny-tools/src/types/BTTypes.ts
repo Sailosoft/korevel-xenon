@@ -149,6 +149,15 @@ export type BTSavedContentType =
   | "sql"
   | "text";
 
+/** One retained revision of a tool output (used by refinement tools). */
+export interface BTRunVersion {
+  id: string;
+  createdAt: string;
+  label: string;
+  instruction?: string;
+  output: Record<string, unknown> | string;
+}
+
 /** An explicitly saved tool result. Only "Save to Library" writes this row. */
 export interface BTSavedRun extends BTEntity {
   toolId: string;
@@ -164,6 +173,9 @@ export interface BTSavedRun extends BTEntity {
   /** IndexedDB keys cannot be booleans — 1 = starred, 0 = not starred. */
   starred?: 0 | 1;
   tags?: string[]; // unindexed
+  /** Optional retained output versions (non-indexed). */
+  versions?: BTRunVersion[];
+  currentVersionId?: string;
 }
 
 // ── Health records (BunnyToolsDataDB) ──────────────────────────────────────

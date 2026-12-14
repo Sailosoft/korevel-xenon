@@ -28,6 +28,8 @@ export interface BTGamerIdeaConcept {
   contentPlan: string[];
   mvp: BTGamerDetail[];
   risks: BTGamerDetail[];
+  /** Ready-to-paste prompt for asking an external AI to generate this game. */
+  geminiPrompt?: string;
 }
 
 export interface BTGamerOutput {
@@ -45,4 +47,4 @@ Constraints: {{constraints}}
 Desired scope: {{scope}}
 Idea count: {{ideaCount}}
 
-Return {{ideaCount}} distinct concept(s). For each, include the concept, core loop, mechanics, progression stages, content plan, MVP, and risks. Give every mechanic, MVP item, and risk a short name plus a one-sentence description.`;
+Return {{ideaCount}} distinct concept(s). For each, include the concept, core loop, mechanics, progression stages, content plan, MVP, and risks. Give every mechanic, MVP item, and risk a short name plus a one-sentence description. Also include geminiPrompt: a complete, self-contained prompt that starts with "Generate a playable video game..." and describes the game concept, genre, mechanics, progression, content plan, MVP scope, tech constraints, and desired output so another AI can build or prototype the game from it.`;

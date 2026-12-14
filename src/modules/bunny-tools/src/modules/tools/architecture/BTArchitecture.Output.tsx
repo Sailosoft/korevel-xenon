@@ -3,7 +3,9 @@
 // BTArchitecture.Output.tsx — custom live-result renderer for the Architecture
 // Builder: section cards, trade-off rows, and chip groups.
 
+import { useState } from "react";
 import { BTSectionList } from "../../shared/BTStructuredView";
+import type { BTRunVersion } from "../../../types/BTTypes";
 import type { BTArchitectureOutput } from "./BTArchitecture.Prompt";
 
 const CHIP_TONES: Record<string, string> = {
@@ -90,6 +92,57 @@ export function BTArchitectureOutputView({
         title="Open questions"
         items={output.openQuestions}
         tone="amber"
+      />
+    </div>
+  );
+}
+
+export interface BTArchitectureVersionedOutputProps {
+  output: BTArchitectureOutput;
+  versions?: BTRunVersion[];
+  currentVersionId?: string;
+}
+
+export function BTArchitectureVersionedOutput({
+  output,
+  versions,
+  currentVersionId,
+}: BTArchitectureVersionedOutputProps) {
+  const valid = (versions ?? []).filter(
+    (version) => version.output && typeof version.output === "object",
+  );
+  const [activeId, setActiveId] = useState(currentVersionId ?? valid[0]?.id);
+  if (valid.length <= 1) {
+    return <BTArchitectureOutputView output={output} />;
+  }
+  const active =
+    valid.find((version) => version.id === activeId) ??
+    valid.find((version) => version.id === currentVersionId) ??
+    valid[valid.length - 1];
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[10px] font-semibold uppercase tracking-wide text-[#8a7960]">
+          Versions
+        </span>
+        {valid.map((version, index) => (
+          <button
+            key={version.id}
+            type="button"
+            onClick={() => setActiveId(version.id)}
+            title={version.instruction || version.label}
+            className={`max-w-[180px] truncate rounded-full px-2.5 py-1 text-[11px] font-medium ${
+              version.id === active.id
+                ? "bg-amber-500 text-[#2a2118]"
+                : "bg-amber-500/10 text-[#7a6547] hover:bg-amber-500/20"
+            }`}
+          >
+            v{index + 1}: {version.label}
+          </button>
+        ))}
+      </div>
+      <BTArchitectureOutputView
+        output={active.output as unknown as BTArchitectureOutput}
       />
     </div>
   );

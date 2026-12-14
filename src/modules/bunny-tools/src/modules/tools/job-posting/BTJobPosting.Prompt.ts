@@ -5,6 +5,8 @@ import type { BTOutputSection } from "../../../types/BTTypes";
 export interface BTJobPostingInput {
   posting: string;
   background: string;
+  sourceMode?: "content" | "url";
+  url?: string;
 }
 
 export interface BTJobPostingRequirement {
