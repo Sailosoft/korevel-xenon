@@ -22,6 +22,94 @@ export interface BTJobPostingKeyword {
   suggestion: string;
 }
 
+export type BTJobPostingDifficulty = "easy" | "intermediate" | "hard";
+
+export interface BTJobPostingInterviewQuestion {
+  question: string;
+  tip: string;
+}
+
+export interface BTJobPostingInterviewQuestionSet {
+  difficulty: BTJobPostingDifficulty;
+  questions: BTJobPostingInterviewQuestion[];
+}
+
+export type BTJobPostingInterviewQuestionsByDifficulty = Partial<
+  Record<BTJobPostingDifficulty, BTJobPostingInterviewQuestion[]>
+>;
+
+/** Accept the current per-difficulty map and the legacy single-set shape. */
+export function btNormalizeInterviewQuestions(
+  value: unknown,
+): BTJobPostingInterviewQuestionsByDifficulty {
+  if (!value || typeof value !== "object") return {};
+  const record = value as Record<string, unknown>;
+
+  const normalizeList = (raw: unknown): BTJobPostingInterviewQuestion[] =>
+    Array.isArray(raw)
+      ? raw
+          .filter(
+            (item): item is Record<string, unknown> =>
+              Boolean(item) && typeof item === "object",
+          )
+          .map((item) => ({
+            question:
+              typeof item.question === "string" ? item.question.trim() : "",
+            tip: typeof item.tip === "string" ? item.tip.trim() : "",
+          }))
+          .filter((item) => item.question.length > 0)
+      : [];
+
+  if (Array.isArray(record.questions)) {
+    const difficulty = record.difficulty;
+    if (
+      difficulty === "easy" ||
+      difficulty === "intermediate" ||
+      difficulty === "hard"
+    ) {
+      const questions = normalizeList(record.questions);
+      return questions.length > 0 ? { [difficulty]: questions } : {};
+    }
+    return {};
+  }
+
+  const result: BTJobPostingInterviewQuestionsByDifficulty = {};
+  for (const difficulty of BT_JOB_POSTING_DIFFICULTIES) {
+    const questions = normalizeList(record[difficulty.value]);
+    if (questions.length > 0) result[difficulty.value] = questions;
+  }
+  return result;
+}
+
+export const BT_JOB_POSTING_DIFFICULTIES: Array<{
+  value: BTJobPostingDifficulty;
+  label: string;
+  hint: string;
+  instruction: string;
+}> = [
+  {
+    value: "easy",
+    label: "Easy",
+    hint: "Core screening and fundamentals.",
+    instruction:
+      "Easy: focus on core screening questions and fundamentals a candidate should answer confidently.",
+  },
+  {
+    value: "intermediate",
+    label: "Intermediate",
+    hint: "Applied, role-specific problem solving.",
+    instruction:
+      "Intermediate: focus on applied, role-specific scenarios, problem solving, and practical examples.",
+  },
+  {
+    value: "hard",
+    label: "Hard",
+    hint: "Deep systems, trade-offs, and edge cases.",
+    instruction:
+      "Hard: focus on deep systems thinking, trade-offs, edge cases, and high-bar problem solving.",
+  },
+];
+
 export interface BTJobPostingOutput {
   coreMission: string;
   frequencyAndWeighting: BTJobPostingRequirement[];
@@ -35,6 +123,8 @@ export interface BTJobPostingOutput {
   niceToHaves: string[];
   /** Normalized presentation layer for the custom UI. */
   sections: BTOutputSection[];
+  /** Generated interview questions per difficulty (legacy runs may store a single set). */
+  interviewQuestions?: BTJobPostingInterviewQuestionsByDifficulty;
 }
 
 /** The typed analysis without the derived `sections` layer. */
@@ -130,3 +220,11 @@ Return:
 8. Topics to review before applying or interviewing.
 9. Non-negotiable must-haves.
 10. Nice-to-have / wish-list items.`;
+
+export const BT_JOB_POSTING_INTERVIEW_SYSTEM = `You are a senior interviewer and interview coach. Generate realistic interview questions the candidate may be asked for this specific role, grounded in the job posting, the review analysis, and the candidate's background when provided. Make questions concrete and role-specific rather than generic trivia. For each question, include a short practical tip explaining how to answer it: what structure to use (for example STAR), which evidence or experience from the background to emphasize, and pitfalls to avoid. Never fabricate candidate experience; when the background is thin or missing, make the tip about how to answer honestly and what to prepare.`;
+
+export const BT_JOB_POSTING_INTERVIEW_TEMPLATE = `Generate interview questions for the candidate for the role described below.
+
+Difficulty: {{difficulty}}
+
+Use the job posting, candidate background, and current review analysis provided. Return 8–10 questions tailored to this role and candidate, each with a concise answer tip.`;

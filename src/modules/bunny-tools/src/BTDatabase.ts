@@ -12,6 +12,7 @@ import Dexie, { type Table } from "dexie";
 import type { HelixAISettings } from "@/src/modules/helix/src/HelixAITypes";
 import { configureBTMigrations } from "./BTMigration";
 import { BTRepository } from "./BTRepository";
+import type { BTVoiceSettings } from "./modules/voice/BTVoice.Types";
 import type {
   BTAdvancedSettings,
   BTAgent,
@@ -26,6 +27,7 @@ export class BTDatabase extends Dexie {
   // ── AI configuration ────────────────────────────────────────────────────
   public aiSettings!: Table<HelixAISettings, string>;
   public advancedSettings!: Table<BTAdvancedSettings, string>;
+  public voiceSettings!: Table<BTVoiceSettings, string>;
 
   // ── Shared entities ─────────────────────────────────────────────────────
   public agents!: Table<BTAgent, string>;
@@ -53,6 +55,7 @@ export class BTDatabase extends Dexie {
 
     this.aiSettings = this.table("aiSettings");
     this.advancedSettings = this.table("advancedSettings");
+    this.voiceSettings = this.table("voiceSettings");
     this.agents = this.table("agents");
     this.skills = this.table("skills");
     this.variables = this.table("variables");

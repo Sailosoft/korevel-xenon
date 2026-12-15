@@ -6,12 +6,18 @@ import { btGenerateStructured } from "../../generation/BTGeneration.Server";
 import type { HelixAISchemaOptions } from "@/src/modules/helix/src/HelixAISchemaTypes";
 import type { BTRunContext } from "../../../types/BTTypes";
 import { btBuildPrompt, btNormalizeToolError } from "../BTShared.Server";
+import { btStructuredToMarkdown } from "../../../btFunctions.export";
 import {
+  BT_JOB_POSTING_DIFFICULTIES,
+  BT_JOB_POSTING_INTERVIEW_SYSTEM,
+  BT_JOB_POSTING_INTERVIEW_TEMPLATE,
   BT_JOB_POSTING_SYSTEM,
   BT_JOB_POSTING_TEMPLATE,
   btJobPostingSections,
   type BTJobPostingAnalysis,
+  type BTJobPostingDifficulty,
   type BTJobPostingInput,
+  type BTJobPostingInterviewQuestionSet,
   type BTJobPostingOutput,
 } from "./BTJobPosting.Prompt";
 
@@ -148,5 +154,107 @@ export async function btRunJobPosting(
     return output;
   } catch (error) {
     throw btNormalizeToolError("job-posting", error);
+  }
+}
+
+const INTERVIEW_QUESTIONS_SCHEMA: HelixAISchemaOptions = {
+  name: "bt_job_posting_interview_questions",
+  description:
+    "Role-specific interview questions for the candidate with answer advice tips.",
+  properties: {
+    questions: {
+      type: "array",
+      description: "Interview questions tailored to the role and candidate.",
+      items: {
+        type: "object",
+        description: "One interview question with an answer tip.",
+        properties: {
+          question: { type: "string", description: "The interview question." },
+          tip: {
+            type: "string",
+            description:
+              "Short practical advice on how the candidate should answer it.",
+          },
+        },
+      },
+    },
+  },
+};
+
+export async function btGenerateInterviewQuestions(params: {
+  input: BTJobPostingInput;
+  analysis: BTJobPostingOutput;
+  difficulty: BTJobPostingDifficulty;
+  context?: BTRunContext;
+}): Promise<BTJobPostingInterviewQuestionSet> {
+  if (!params.input.posting.trim()) {
+    throw new Error("A job posting is required.");
+  }
+  const difficultyConfig =
+    BT_JOB_POSTING_DIFFICULTIES.find(
+      (item) => item.value === params.difficulty,
+    ) ?? BT_JOB_POSTING_DIFFICULTIES[1];
+  const difficulty = difficultyConfig.value;
+
+  try {
+    const analysisRecord = {
+      coreMission: params.analysis.coreMission,
+      frequencyAndWeighting: params.analysis.frequencyAndWeighting,
+      painPoints: params.analysis.painPoints,
+      transferableSkills: params.analysis.transferableSkills,
+      redFlags: params.analysis.redFlags,
+      keywordCoverage: params.analysis.keywordCoverage,
+      counterResumeDescription: params.analysis.counterResumeDescription,
+      topicsToReview: params.analysis.topicsToReview,
+      mustHaves: params.analysis.mustHaves,
+      niceToHaves: params.analysis.niceToHaves,
+    };
+
+    const extraBlock = [
+      `## Job Posting\n\n${params.input.posting}`,
+      `## Candidate Background\n\n${params.input.background.trim() || "(not provided)"}`,
+      `## Current Review Analysis\n\n${btStructuredToMarkdown(
+        analysisRecord as unknown as Record<string, unknown>,
+      )}`,
+    ].join("\n\n");
+
+    const { system, user } = btBuildPrompt({
+      baseSystem: BT_JOB_POSTING_INTERVIEW_SYSTEM,
+      template: BT_JOB_POSTING_INTERVIEW_TEMPLATE,
+      input: { difficulty: difficultyConfig.instruction },
+      context: params.context,
+      extraBlock,
+    });
+
+    const result = await btGenerateStructured({
+      system,
+      user,
+      schema: INTERVIEW_QUESTIONS_SCHEMA,
+      aiConfig: params.context?.aiConfig,
+      temperature: params.context?.aiConfig?.temperature,
+      maxToken: 4500,
+    });
+
+    const questions = Array.isArray(result.questions)
+      ? (result.questions as Array<Record<string, unknown>>)
+          .filter((item) => item && typeof item === "object")
+          .map((item) => ({
+            question:
+              typeof item.question === "string" ? item.question.trim() : "",
+            tip: typeof item.tip === "string" ? item.tip.trim() : "",
+          }))
+          .filter((item) => item.question.length > 0)
+          .slice(0, 12)
+      : [];
+
+    if (questions.length === 0) {
+      throw new Error(
+        "The model returned no interview questions. Try again or choose another difficulty.",
+      );
+    }
+
+    return { difficulty, questions };
+  } catch (error) {
+    throw btNormalizeToolError("job-posting-interview", error);
   }
 }

@@ -2,7 +2,19 @@
 
 import { Clock, Hash } from "lucide-react";
 import { BTSectionList } from "../../shared/BTStructuredView";
+import { BTReadAloudButton } from "../../voice/BTVoice.Controls";
 import type { BTArticleOutput } from "./BTArticle.Prompt";
+
+function btArticleToSpeechText(output: BTArticleOutput): string {
+  const parts: string[] = [];
+  if (output.title.trim()) parts.push(output.title.trim());
+  if (output.subtitle.trim()) parts.push(output.subtitle.trim());
+  for (const section of output.sections) {
+    if (section.heading.trim()) parts.push(section.heading.trim());
+    if (section.content.trim()) parts.push(section.content.trim());
+  }
+  return parts.join("\n\n");
+}
 
 export interface BTArticleOutputViewProps {
   output: BTArticleOutput;
@@ -12,9 +24,16 @@ export function BTArticleOutputView({ output }: BTArticleOutputViewProps) {
   return (
     <div className="flex flex-col gap-4">
       <header className="border-b border-[#ece2d0] pb-3">
-        <h2 className="text-xl font-bold text-[#2a2118]">
-          {output.title || "Untitled article"}
-        </h2>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <h2 className="text-xl font-bold text-[#2a2118]">
+            {output.title || "Untitled article"}
+          </h2>
+          <BTReadAloudButton
+            text={btArticleToSpeechText(output)}
+            label="Read article aloud"
+            showStop
+          />
+        </div>
         {output.subtitle && (
           <p className="mt-1 text-sm text-[#8a7960]">{output.subtitle}</p>
         )}

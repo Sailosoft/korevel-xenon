@@ -50,6 +50,13 @@ export function btIsAllowedScrapeUrl(raw: string): boolean {
   }
 }
 
+/** Extract the numeric JobStreet job id from a normalized JobStreet URL. */
+export function btJobStreetJobId(normalized: BTNormalizedScrapeUrl): string | null {
+  if (normalized.site !== "jobstreet") return null;
+  const match = /^\/job\/(\d+)\/?$/.exec(normalized.url.pathname);
+  return match ? match[1] : null;
+}
+
 function decodeEntities(input: string): string {
   return input
     .replace(/&nbsp;/gi, " ")
@@ -247,6 +254,68 @@ export function btParseJobStreetHtml(html: string): {
     if (content) return { content };
   }
   return { content: firstMeaningfulText(html) };
+}
+
+function labelOf(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => labelOf(item))
+      .filter((item) => item.length > 0)
+      .join(", ");
+  }
+  if (value && typeof value === "object") {
+    const label = (value as Record<string, unknown>).label;
+    if (typeof label === "string") return label.trim();
+  }
+  return "";
+}
+
+/** Parse the SEEK/JobStreet `jobDetails` GraphQL response into posting text. */
+export function btParseJobStreetGraphQl(
+  payload: unknown,
+): { content: string; title?: string } | null {
+  if (!payload || typeof payload !== "object") return null;
+  const record = payload as Record<string, unknown>;
+  if (Array.isArray(record.errors) && record.errors.length > 0) return null;
+  const data = record.data;
+  if (!data || typeof data !== "object") return null;
+  const jobDetails = (data as Record<string, unknown>).jobDetails;
+  if (!jobDetails || typeof jobDetails !== "object") return null;
+  const job = (jobDetails as Record<string, unknown>).job;
+  if (!job || typeof job !== "object") return null;
+  const jobRecord = job as Record<string, unknown>;
+
+  const title =
+    typeof jobRecord.title === "string" ? jobRecord.title.trim() : undefined;
+  const advertiser =
+    jobRecord.advertiser && typeof jobRecord.advertiser === "object"
+      ? (jobRecord.advertiser as Record<string, unknown>)
+      : undefined;
+  const company =
+    advertiser && typeof advertiser.name === "string"
+      ? advertiser.name.trim()
+      : "";
+  const location = labelOf(jobRecord.location);
+  const workType = labelOf(jobRecord.workTypes);
+  const salary = labelOf(jobRecord.salary);
+  const description =
+    typeof jobRecord.content === "string"
+      ? btHtmlToText(jobRecord.content)
+      : "";
+
+  const lines: string[] = [];
+  if (title) lines.push(`Title: ${title}`);
+  if (company) lines.push(`Company: ${company}`);
+  if (location) lines.push(`Location: ${location}`);
+  if (workType) lines.push(`Employment type: ${workType}`);
+  if (salary) lines.push(`Salary: ${salary}`);
+  if (description) {
+    lines.push("", "Description:", "", description);
+  }
+  const content = lines.join("\n").trim();
+  if (!content) return null;
+  return { content, title };
 }
 
 export function btExtractJobPostingContent(

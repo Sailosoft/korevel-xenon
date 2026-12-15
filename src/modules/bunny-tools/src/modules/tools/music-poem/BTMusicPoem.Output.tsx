@@ -4,6 +4,7 @@
 // `BTSavedOutputView` reuses it for saved runs.
 
 import { BTInlineCopyButton } from "../../shared/BTStructuredView";
+import { BTReadAloudButton } from "../../voice/BTVoice.Controls";
 import type { BTMusicPoemOutput } from "./BTMusicPoem.Prompt";
 
 function btPieceToText(output: BTMusicPoemOutput): string {
@@ -24,11 +25,18 @@ export interface BTMusicPoemOutputViewProps {
 export function BTMusicPoemOutputView({ output }: BTMusicPoemOutputViewProps) {
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <h2 className="text-lg font-bold text-[#2a2118]">
           {output.title || "Untitled"}
         </h2>
-        <BTInlineCopyButton text={btPieceToText(output)} label="Copy piece" />
+        <div className="flex flex-wrap items-center gap-2">
+          <BTReadAloudButton
+            text={btPieceToText(output)}
+            label="Read aloud"
+            showStop
+          />
+          <BTInlineCopyButton text={btPieceToText(output)} label="Copy piece" />
+        </div>
       </div>
 
       {output.sections.length === 0 ? (

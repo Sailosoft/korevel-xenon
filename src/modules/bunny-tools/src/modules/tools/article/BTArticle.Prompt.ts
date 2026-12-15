@@ -1,5 +1,10 @@
 // BTArticle.Prompt.ts — types + prompts for the Article Builder.
 
+/** localStorage key used to hand a topic from another tool into readmode. */
+export const BT_ARTICLE_READMODE_STORAGE_KEY = "bt_article_readmode_v1";
+
+export type BTArticleReadModePayload = Partial<BTArticleInput>;
+
 export interface BTArticleInput {
   topic: string;
   angle: string;

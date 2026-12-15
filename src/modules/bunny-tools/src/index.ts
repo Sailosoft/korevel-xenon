@@ -87,6 +87,48 @@ export {
   btApiToken,
 } from "./BTSecurity";
 
+// ── Voice settings + text-to-speech ────────────────────────────────────────
+export {
+  BT_VOICE_PITCH_MAX,
+  BT_VOICE_PITCH_MIN,
+  BT_VOICE_RATE_MAX,
+  BT_VOICE_RATE_MIN,
+  BT_VOICE_SETTINGS_DEFAULTS,
+  BT_VOICE_SETTINGS_KEY,
+  btClampVoiceNumber,
+  btNormalizeVoiceFavorites,
+  btNormalizeVoiceSettings,
+  type BTVoiceSettings,
+  type BTVoiceSettingsPatch,
+} from "./modules/voice/BTVoice.Types";
+export {
+  btGetSpeechServerSnapshot,
+  btGetSpeechSnapshot,
+  btListVoices,
+  btLoadVoiceSettings,
+  btPauseSpeech,
+  btResolveVoice,
+  btResumeSpeech,
+  btSpeak,
+  btSpeechChunks,
+  btSpeechPlainText,
+  btSpeechSupported,
+  btStopSpeech,
+  btSubscribeSpeech,
+  type BTSpeakOptions,
+  type BTSpeechSnapshot,
+  type BTSpeechStatus,
+} from "./modules/voice/BTVoice.Speech";
+export {
+  BTVoiceSettingsProvider,
+  useBTVoiceSettings,
+  type BTVoiceSettingsContextValue,
+} from "./modules/voice/BTVoiceSettings.Context";
+export {
+  BTReadAloudButton,
+  type BTReadAloudButtonProps,
+} from "./modules/voice/BTVoice.Controls";
+
 // ── Persistence ────────────────────────────────────────────────────────────
 export { btDB, BTDatabase } from "./BTDatabase";
 export { btDataDB, BTDataDatabase } from "./BTDataDatabase";

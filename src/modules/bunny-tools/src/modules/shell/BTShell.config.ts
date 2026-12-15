@@ -33,6 +33,7 @@ import {
   Stethoscope,
   Users,
   Variable,
+  Volume2,
   Wand2,
 } from "lucide-react";
 
@@ -205,6 +206,7 @@ export const BT_NAV_SECTIONS: BTNavSection[] = [
     collapsible: true,
     items: [
       { href: "/modules/bunny-tools/ai-settings", label: "AI Settings", icon: Settings2 },
+      { href: "/modules/bunny-tools/voice", label: "Voice", icon: Volume2 },
       { href: "/modules/bunny-tools/agents", label: "Agents", icon: Users },
       { href: "/modules/bunny-tools/skills", label: "Skills", icon: Sparkles },
       { href: "/modules/bunny-tools/variables", label: "Variables", icon: Variable },

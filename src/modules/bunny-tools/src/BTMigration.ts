@@ -45,4 +45,9 @@ export function configureBTMigrations(db: Dexie): void {
   db.version(2).stores({
     uiPreferences: "key",
   });
+
+  // ── Version 3 — bunny-tools voice configuration ───────────────────────────
+  db.version(3).stores({
+    voiceSettings: "key",
+  });
 }
