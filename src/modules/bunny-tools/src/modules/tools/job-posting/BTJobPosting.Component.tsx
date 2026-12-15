@@ -21,10 +21,15 @@ import {
 } from "../../shared/BTForm";
 import {
   BT_JOB_POSTING_TEMPLATE,
+  btNormalizeInterviewQuestions,
+  type BTJobPostingDifficulty,
   type BTJobPostingInput,
   type BTJobPostingOutput,
 } from "./BTJobPosting.Prompt";
-import { btRunJobPosting } from "./BTJobPosting.Server";
+import {
+  btGenerateInterviewQuestions,
+  btRunJobPosting,
+} from "./BTJobPosting.Server";
 import { BTJobPostingOutputView } from "./BTJobPosting.Output";
 
 const TOOL = btGetTool("job-posting")!;
@@ -42,6 +47,10 @@ export function BTJobPostingComponent() {
   const [running, setRunning] = useState(false);
   const [scraping, setScraping] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [generatingDifficulty, setGeneratingDifficulty] =
+    useState<BTJobPostingDifficulty | null>(null);
+  const [questionsError, setQuestionsError] = useState<string | null>(null);
+  const [savedRunId, setSavedRunId] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const ctx = useBTToolContext(TOOL, BT_JOB_POSTING_TEMPLATE, []);
 
@@ -58,10 +67,42 @@ export function BTJobPostingComponent() {
     setError(null);
     try {
       setOutput(await btRunJobPosting(input, ctx.context));
+      setSavedRunId(null);
+      setQuestionsError(null);
+      setGeneratingDifficulty(null);
     } catch (runError) {
       setError(btErrorMessage(runError));
     } finally {
       setRunning(false);
+    }
+  };
+
+  const generateQuestions = async (difficulty: BTJobPostingDifficulty) => {
+    if (!output) return;
+    setGeneratingDifficulty(difficulty);
+    setQuestionsError(null);
+    try {
+      const questionSet = await btGenerateInterviewQuestions({
+        input,
+        analysis: output,
+        difficulty,
+        context: ctx.context,
+      });
+      setOutput((previous) =>
+        previous
+          ? {
+              ...previous,
+              interviewQuestions: {
+                ...btNormalizeInterviewQuestions(previous.interviewQuestions),
+                [difficulty]: questionSet.questions,
+              },
+            }
+          : previous,
+      );
+    } catch (questionError) {
+      setQuestionsError(btErrorMessage(questionError));
+    } finally {
+      setGeneratingDifficulty(null);
     }
   };
 
@@ -108,9 +149,10 @@ export function BTJobPostingComponent() {
   };
 
   return (
-    <BTToolLayout
-      tool={TOOL}
-      contextBar={
+    <>
+      <BTToolLayout
+        tool={TOOL}
+        contextBar={
         <BTToolContextBar
           state={ctx}
           supportsAgent={TOOL.supportsAgent}
@@ -224,7 +266,12 @@ export function BTJobPostingComponent() {
       }
       output={
         output ? (
-          <BTJobPostingOutputView output={output} />
+          <BTJobPostingOutputView
+            output={output}
+            onGenerateQuestions={(difficulty) => void generateQuestions(difficulty)}
+            generatingDifficulty={generatingDifficulty}
+            questionsError={questionsError}
+          />
         ) : (
           <div className="flex min-h-48 items-center justify-center p-6 text-sm text-[#8a7960]">
             Run the tool to see output here.
@@ -242,10 +289,13 @@ export function BTJobPostingComponent() {
             context={ctx.context}
             agentId={ctx.agentId}
             skillIds={ctx.skillIds}
+            savedRunId={savedRunId}
+            onSaved={(run) => setSavedRunId(run.id)}
           />
         ) : null
       }
-    />
+      />
+    </>
   );
 }
 

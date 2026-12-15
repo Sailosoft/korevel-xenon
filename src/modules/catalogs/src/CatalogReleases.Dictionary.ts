@@ -7,6 +7,26 @@ import { CatalogApp, type CatalogRelease } from "./CatalogReleases.Interface";
 
 export const catalogReleases: CatalogRelease[] = [
   {
+    version: "v6.1.0",
+    title: "Version 6.1.0: Nine New Bunny Tools Generators, Output Refinement Versions & Read-Aloud Voice",
+    content: [
+      "BunnyTools: Expanded the catalog from 12 to 21 tools with Article, World Builder, Extractor, Task Builder, Prompt Refiner, App Editor, Regex Generator, Meeting Notes, and Conversation Builder — each with its own route, prompt, server action, output renderer, shell nav entry, and saved-run view.",
+      "BunnyTools: Added retained output versions on saved runs (BTRunVersion, currentVersionId) with version switching in the shared saved-output view, re-save support in the save bar, library update/append helpers, and a shared BTModal.",
+      "BunnyTools: Architecture gained built-in templates, a field-order modal, and a floating refinement bubble that retains output versions; BrainStorm gained modes, a slider, and follow-up actions; Diagram gained complexity and per-process splitting; Doctor gained non-diagnostic question answering and possible conditions; Gamer emits a Gemini deep-link prompt.",
+      "BunnyTools: Job Posting can scrape allowlisted Indeed PH and JobStreet PH URLs through a new API route (using the SEEK GraphQL jobDetails API via curl when Cloudflare rejects Node's TLS fingerprint), generates on-demand interview questions per easy/intermediate/hard difficulty tab with answer tips persisted via re-save, and hands results to Article via a read-only readmode payload.",
+      "BunnyTools: Added browser text-to-speech voice settings at /modules/bunny-tools/voice — a voiceSettings singleton (BTDatabase schema v3) for the selected SpeechSynthesis voice, rate, pitch, and favorites — plus shared speech utilities that strip markdown and AI markers, chunk long text, and drive one global playback controller.",
+      "BunnyTools: Article and Music & Poem outputs gained a stop-capable read-aloud header button, Job Posting interview questions gained per-question play/pause controls via BTSectionList custom actions, and the shared structured view was updated to support them."
+    ],
+    apps: [
+      CatalogApp.BunnyTools,
+      CatalogApp.Catalog
+    ],
+    dates: [
+      "2026-12-15",
+      "2026-12-16"
+    ]
+  },
+  {
     version: "v6.0.1",
     title: "Version 6.0.1: Doctor Health Workspace & Mental Model Decision Journal",
     content: [

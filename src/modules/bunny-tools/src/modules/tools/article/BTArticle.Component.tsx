@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { btGetTool } from "../../catalog/BTCatalog.tools";
 import { BT_LIMITS, btErrorMessage } from "../../../btFunctions";
 import { useBTToolContext } from "../../shared/BTToolContext.Hooks";
@@ -16,6 +16,7 @@ import {
   BTTextInput,
 } from "../../shared/BTForm";
 import {
+  BT_ARTICLE_READMODE_STORAGE_KEY,
   BT_ARTICLE_TEMPLATE,
   type BTArticleInput,
   type BTArticleOutput,
@@ -43,11 +44,80 @@ const PRESET_WORDS: Record<BTArticleInput["lengthPreset"], number> = {
   custom: 900,
 };
 
+const ARTICLE_TONES = [
+  "Informative",
+  "Conversational",
+  "Opinionated",
+  "Technical",
+  "Story-driven",
+  "Academic",
+];
+
+const ARTICLE_LENGTH_PRESETS: BTArticleInput["lengthPreset"][] = [
+  "short",
+  "medium",
+  "long",
+  "custom",
+];
+
+function clearReadModeParam() {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("readmode")) return;
+  url.searchParams.delete("readmode");
+  window.history.replaceState(
+    null,
+    "",
+    `${url.pathname}${url.search}${url.hash}`,
+  );
+}
+
+function normalizeReadModePayload(value: unknown): BTArticleInput | null {
+  if (!value || typeof value !== "object") return null;
+  const record = value as Record<string, unknown>;
+  const topic = typeof record.topic === "string" ? record.topic.trim() : "";
+  if (!topic) return null;
+
+  const text = (field: unknown, fallback: string) =>
+    typeof field === "string"
+      ? field.slice(0, BT_LIMITS.heavyTextField)
+      : fallback;
+  const tone =
+    typeof record.tone === "string" && ARTICLE_TONES.includes(record.tone)
+      ? record.tone
+      : EMPTY.tone;
+  const lengthPreset =
+    typeof record.lengthPreset === "string" &&
+    ARTICLE_LENGTH_PRESETS.includes(
+      record.lengthPreset as BTArticleInput["lengthPreset"],
+    )
+      ? (record.lengthPreset as BTArticleInput["lengthPreset"])
+      : EMPTY.lengthPreset;
+  const rawWords =
+    typeof record.targetWords === "number" && Number.isFinite(record.targetWords)
+      ? Math.round(record.targetWords)
+      : PRESET_WORDS[lengthPreset];
+
+  return {
+    topic: topic.slice(0, BT_LIMITS.textField),
+    angle: text(record.angle, EMPTY.angle),
+    audience: text(record.audience, EMPTY.audience),
+    tone,
+    lengthPreset,
+    targetWords: Math.min(
+      Math.max(rawWords, 200),
+      BT_LIMITS.articleWords,
+    ),
+    keywords: text(record.keywords, EMPTY.keywords),
+    notes: text(record.notes, EMPTY.notes),
+  };
+}
+
 export function BTArticleComponent() {
   const [input, setInput] = useState<BTArticleInput>(EMPTY);
   const [output, setOutput] = useState<BTArticleOutput | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const readModeHandled = useRef(false);
   const ctx = useBTToolContext(TOOL, BT_ARTICLE_TEMPLATE, [
     "topic",
     "angle",
@@ -62,17 +132,51 @@ export function BTArticleComponent() {
   const set = (patch: Partial<BTArticleInput>) =>
     setInput((previous) => ({ ...previous, ...patch }));
 
-  const run = async () => {
+  const build = async (
+    articleInput: BTArticleInput,
+    options?: { clearReadMode?: boolean },
+  ) => {
     setRunning(true);
     setError(null);
     try {
-      setOutput(await btRunArticle(input, ctx.context));
+      setOutput(await btRunArticle(articleInput, ctx.context));
     } catch (runError) {
       setError(btErrorMessage(runError));
     } finally {
       setRunning(false);
+      if (options?.clearReadMode) clearReadModeParam();
     }
   };
+
+  const run = () => void build(input);
+
+  useEffect(() => {
+    if (readModeHandled.current) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("readmode") !== "true") return;
+    readModeHandled.current = true;
+
+    let payload: unknown = null;
+    try {
+      const raw = window.localStorage.getItem(BT_ARTICLE_READMODE_STORAGE_KEY);
+      window.localStorage.removeItem(BT_ARTICLE_READMODE_STORAGE_KEY);
+      if (raw) payload = JSON.parse(raw);
+    } catch {
+      payload = null;
+    }
+
+    const prefilled = normalizeReadModePayload(payload);
+    if (!prefilled) {
+      clearReadModeParam();
+      return;
+    }
+
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setInput(prefilled);
+    void build(prefilled, { clearReadMode: true });
+    // Readmode is a one-shot handoff on mount; build/ctx are stable per render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <BTToolLayout

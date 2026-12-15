@@ -42,6 +42,7 @@ src/modules/bunny-tools/
       shell/                      BTShell config + components
       catalog/                    BTCatalog.tools.ts metadata registry
       settings/                   AI settings types/context/component
+      voice/                      voice settings + reusable text-to-speech utilities/controls
       agents/                     agent types/repo/server/UI
       skills/                     skill types/repo/server/UI
       variables/                  variable types/repo/server/UI
@@ -57,12 +58,13 @@ Two Dexie databases, deliberately separate:
 
 | Database | Tables | Purpose |
 |---|---|---|
-| `BunnyToolsDB` | `aiSettings`, `advancedSettings`, `agents`, `skills`, `variables`, `architectureTemplates`, `toolPreferences`, `uiPreferences` | App configuration |
+| `BunnyToolsDB` | `aiSettings`, `advancedSettings`, `voiceSettings`, `agents`, `skills`, `variables`, `architectureTemplates`, `toolPreferences`, `uiPreferences` | App configuration |
 | `BunnyToolsDataDB` | `savedRuns`, `decisions`, `patients`, `healthRecords`, `consultations` | Explicitly saved user content and local health records |
 
 `uiPreferences` (schema v2) is a singleton row holding `favoriteToolIds`. It is
 kept off `advancedSettings` because the temperature write fully replaces that
-row.
+row. `voiceSettings` (schema v3) is a singleton row holding the selected browser
+voice URI, rate, pitch, and starred voice URIs for bunny-tools read-aloud.
 
 Health records are additive schema v3. Every health record and consultation is
 scoped by `patientId`; deleting a patient cascades through the chart. These rows
@@ -111,6 +113,7 @@ the selected text to the configured AI provider.
 ```
 /modules/bunny-tools                      internal catalog
 /modules/bunny-tools/ai-settings          universal provider/model
+/modules/bunny-tools/voice                browser voice settings + preview
 /modules/bunny-tools/agents               agent CRUD + AI drafting
 /modules/bunny-tools/skills               skill CRUD + AI drafting
 /modules/bunny-tools/variables            variable CRUD + AI suggestions
@@ -136,6 +139,12 @@ the selected text to the configured AI provider.
   `ai-tools` category.
 - Universal AI settings (`aiSettings` + `advancedSettings`) read reactively by
   every tool; agents can override provider/model.
+- Voice settings (`voiceSettings`) power browser SpeechSynthesis read-aloud
+  scoped to bunny-tools. Configure a voice, star favorites, tune rate/pitch, and
+  preview a sample sentence at `/modules/bunny-tools/voice`. Reusable utilities
+  strip markdown/AI markers into plain speech, chunk long text, and share one
+  global playback controller. Job Posting interview questions have per-question
+  play/pause; Music & Poem and Article outputs have read-aloud with stop.
 - Full CRUD for agents, skills, and variables. Variables carry an optional
   `type` (`text` / `textarea` / `code`) that selects the editor, including a
   self-contained CodeMirror component. Variables are opt-in: tools start with
@@ -216,6 +225,6 @@ npm run build
 
 ## Out of scope (v1)
 
-PDF parsing/OCR, audio/TTS, multi-user auth, cloud sync, server-side
-persistence, auto-save/history, chat panels outside Architecture Builder, agent
-tool-calling, automated browser tests, i18n.
+PDF parsing/OCR, server-side/cloud TTS, multi-user auth, cloud sync,
+server-side persistence, auto-save/history, chat panels outside Architecture
+Builder, agent tool-calling, automated browser tests, i18n.

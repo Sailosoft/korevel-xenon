@@ -7,7 +7,7 @@
 // `bubble` and `list` store newline-separated items; `json` stores a
 // `JSON.stringify(...)` payload; `markdown` stores markdown text.
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
 import { registerBuiltinAdapters, RenderView } from "@/src/modules/render";
 import type { BTOutputSection } from "../../types/BTTypes";
@@ -26,9 +26,17 @@ export function btSectionItems(content: string): string[] {
 export interface BTSectionListProps {
   sections: BTOutputSection[];
   className?: string;
+  renderBubbleActions?: (
+    section: BTOutputSection,
+    item: string,
+  ) => ReactNode;
 }
 
-export function BTSectionList({ sections, className = "" }: BTSectionListProps) {
+export function BTSectionList({
+  sections,
+  className = "",
+  renderBubbleActions,
+}: BTSectionListProps) {
   useEffect(() => {
     if (btStructuredAdaptersRegistered) return;
     registerBuiltinAdapters();
@@ -51,14 +59,26 @@ export function BTSectionList({ sections, className = "" }: BTSectionListProps) 
           <h3 className="mb-2 text-sm font-semibold text-[#2a2118]">
             {section.title}
           </h3>
-          <BTSectionContent section={section} />
+          <BTSectionContent
+            section={section}
+            renderBubbleActions={renderBubbleActions}
+          />
         </section>
       ))}
     </div>
   );
 }
 
-function BTSectionContent({ section }: { section: BTOutputSection }) {
+function BTSectionContent({
+  section,
+  renderBubbleActions,
+}: {
+  section: BTOutputSection;
+  renderBubbleActions?: (
+    section: BTOutputSection,
+    item: string,
+  ) => ReactNode;
+}) {
   if (section.contentType === "markdown") {
     return <RenderView format="markdown" content={section.content} />;
   }
@@ -74,14 +94,20 @@ function BTSectionContent({ section }: { section: BTOutputSection }) {
   if (section.contentType === "bubble") {
     return (
       <div className="flex flex-wrap gap-1.5">
-        {items.map((item, index) => (
-          <span
-            key={`${item}-${index}`}
-            className="rounded-full bg-amber-100/70 px-2.5 py-1 text-xs text-[#5a4630]"
-          >
-            {item}
-          </span>
-        ))}
+        {items.map((item, index) => {
+          const actions = renderBubbleActions?.(section, item);
+          return (
+            <span
+              key={`${item}-${index}`}
+              className={`inline-flex items-center gap-1.5 rounded-full bg-amber-100/70 py-1 pl-2.5 text-xs text-[#5a4630] ${
+                actions ? "pr-1" : "pr-2.5"
+              }`}
+            >
+              {item}
+              {actions}
+            </span>
+          );
+        })}
       </div>
     );
   }
