@@ -97,7 +97,11 @@ export function BTWorldBuilderOutputView({ output }: BTWorldBuilderOutputViewPro
       </header>
 
       {tab === "map" ? (
-        <BTWorldMapCanvas map={output.map} worldName={output.worldName} />
+        <BTWorldMapCanvas
+          map={output.map}
+          worldName={output.worldName}
+          regions={output.regions}
+        />
       ) : (
         <div className="flex flex-col gap-5">
           {output.magicOrTech && (
