@@ -111,6 +111,7 @@ export const BT_JOB_POSTING_DIFFICULTIES: Array<{
 ];
 
 export interface BTJobPostingOutput {
+  proposedTitle: string;
   coreMission: string;
   frequencyAndWeighting: BTJobPostingRequirement[];
   painPoints: string[];
@@ -210,16 +211,17 @@ export const BT_JOB_POSTING_SYSTEM = `You are a skeptical hiring analyst. Decons
 export const BT_JOB_POSTING_TEMPLATE = `Analyze the job posting and optional candidate background provided below.
 
 Return:
-1. The true core mission of the role in one paragraph.
-2. Requirements with an estimated frequency and weight.
-3. Pain points the hire is expected to solve.
-4. Transferable skills from the candidate background.
-5. Ghost-job and red flags.
-6. Keyword coverage against the posting with concrete suggestions.
-7. A counter-resume description tailored to the posting.
-8. Topics to review before applying or interviewing.
-9. Non-negotiable must-haves.
-10. Nice-to-have / wish-list items.`;
+1. A concise proposed title for this job posting review, including the role title plus company or location when the posting provides them.
+2. The true core mission of the role in one paragraph.
+3. Requirements with an estimated frequency and weight.
+4. Pain points the hire is expected to solve.
+5. Transferable skills from the candidate background.
+6. Ghost-job and red flags.
+7. Keyword coverage against the posting with concrete suggestions.
+8. A counter-resume description tailored to the posting.
+9. Topics to review before applying or interviewing.
+10. Non-negotiable must-haves.
+11. Nice-to-have / wish-list items.`;
 
 export const BT_JOB_POSTING_INTERVIEW_SYSTEM = `You are a senior interviewer and interview coach. Generate realistic interview questions the candidate may be asked for this specific role, grounded in the job posting, the review analysis, and the candidate's background when provided. Make questions concrete and role-specific rather than generic trivia. For each question, include a short practical tip explaining how to answer it: what structure to use (for example STAR), which evidence or experience from the background to emphasize, and pitfalls to avoid. Never fabricate candidate experience; when the background is thin or missing, make the tip about how to answer honestly and what to prepare.`;
 

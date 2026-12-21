@@ -2,11 +2,16 @@
 
 // BTBrainStorm.Server.ts — clustered ideation.
 
-import { btGenerateStructured } from "../../generation/BTGeneration.Server";
+import {
+  btGenerateStructured,
+  btGenerateText,
+  type BTAIConfigOverride,
+} from "../../generation/BTGeneration.Server";
 import type { HelixAISchemaOptions } from "@/src/modules/helix/src/HelixAISchemaTypes";
 import type { BTRunContext } from "../../../types/BTTypes";
 import { btBuildPrompt, btNormalizeToolError } from "../BTShared.Server";
 import {
+  BT_BRAINSTORM_EXPAND_SYSTEM,
   BT_BRAINSTORM_MODES,
   BT_BRAINSTORM_SYSTEM,
   BT_BRAINSTORM_TEMPLATE,
@@ -27,7 +32,10 @@ const BRAINSTORM_SCHEMA: HelixAISchemaOptions = {
         type: "object",
         description: "One cluster.",
         properties: {
-          theme: { type: "string", description: "Theme name." },
+          theme: {
+            type: "string",
+            description: "A short, specific, non-empty theme name for this cluster.",
+          },
           ideas: {
             type: "array",
             description: "Ideas in this cluster.",
@@ -124,18 +132,24 @@ export async function btRunBrainStorm(
     const clusters = Array.isArray(result.themeClusters)
       ? (result.themeClusters as Array<Record<string, unknown>>)
           .filter((cluster) => cluster && typeof cluster === "object")
-          .map((cluster) => ({
-            theme: typeof cluster.theme === "string" ? cluster.theme : "Theme",
-            ideas: Array.isArray(cluster.ideas)
+          .map((cluster, clusterIndex) => {
+            const themeCandidates = [cluster.theme, cluster.title, cluster.name];
+            const theme =
+              themeCandidates.find(
+                (value): value is string =>
+                  typeof value === "string" && value.trim().length > 0,
+              )?.trim() || `Theme ${clusterIndex + 1}`;
+            const ideas = Array.isArray(cluster.ideas)
               ? (cluster.ideas as Array<Record<string, unknown>>)
                   .filter((idea) => idea && typeof idea === "object")
                   .map((idea) => ({
-                    idea: typeof idea.idea === "string" ? idea.idea : "",
-                    rationale:
-                      typeof idea.rationale === "string" ? idea.rationale : "",
+                    idea: toText(idea.idea).trim(),
+                    rationale: toText(idea.rationale).trim(),
                   }))
-              : [],
-          }))
+                  .filter((idea) => idea.idea.length > 0)
+              : [];
+            return { theme, ideas };
+          })
       : [];
 
     let remaining = BT_LIMITS.brainstormIdeas;
@@ -177,5 +191,41 @@ export async function btRunBrainStorm(
     };
   } catch (error) {
     throw btNormalizeToolError("brainstorm", error);
+  }
+}
+
+export interface BTExpandBrainStormIdeaParams {
+  topic: string;
+  constraints?: string;
+  clusterTheme?: string;
+  idea: string;
+  rationale?: string;
+  aiConfig?: BTAIConfigOverride;
+  temperature?: number;
+}
+
+export async function btExpandBrainStormIdea(
+  params: BTExpandBrainStormIdeaParams,
+): Promise<string> {
+  const idea = params.idea.trim();
+  if (!idea) throw new Error("An idea is required.");
+
+  try {
+    const lines = [
+      `Topic / Idea: ${params.topic.trim()}`,
+      `Constraints & Context: ${params.constraints?.trim() || "(not provided)"}`,
+      `Theme cluster: ${params.clusterTheme?.trim() || "(not specified)"}`,
+      `Selected idea: ${idea}`,
+      `Rationale: ${params.rationale?.trim() || "(not provided)"}`,
+    ];
+    return await btGenerateText({
+      system: BT_BRAINSTORM_EXPAND_SYSTEM,
+      user: `${lines.join("\n")}\n\nReturn a 300–500 word Markdown explainer with the required section headings.`,
+      aiConfig: params.aiConfig,
+      temperature: params.temperature,
+      maxToken: 1400,
+    });
+  } catch (error) {
+    throw btNormalizeToolError("brainstorm-expand", error);
   }
 }

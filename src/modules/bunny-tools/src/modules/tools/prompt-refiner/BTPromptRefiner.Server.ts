@@ -1,6 +1,9 @@
 "use server";
 
-import { btGenerateStructured } from "../../generation/BTGeneration.Server";
+import {
+  btGenerateStructured,
+  btGenerateText,
+} from "../../generation/BTGeneration.Server";
 import type { HelixAISchemaOptions } from "@/src/modules/helix/src/HelixAISchemaTypes";
 import type { BTRunContext } from "../../../types/BTTypes";
 import { btBuildPrompt, btNormalizeToolError } from "../BTShared.Server";
@@ -123,5 +126,29 @@ export async function btRefinePrompt(params: {
     };
   } catch (error) {
     throw btNormalizeToolError("prompt-refiner-refine", error);
+  }
+}
+
+export async function btEvaluatePromptCandidate(params: {
+  prompt: string;
+  testInput: string;
+  context?: BTRunContext;
+}): Promise<{ output: string }> {
+  const prompt = params.prompt.trim();
+  const testInput = params.testInput.trim();
+  if (!prompt) throw new Error("A prompt is required.");
+  if (!testInput) throw new Error("A test input is required.");
+
+  try {
+    const output = await btGenerateText({
+      system: prompt,
+      user: testInput,
+      aiConfig: params.context?.aiConfig,
+      temperature: params.context?.aiConfig?.temperature,
+      maxToken: 3000,
+    });
+    return { output };
+  } catch (error) {
+    throw btNormalizeToolError("prompt-refiner-studio", error);
   }
 }

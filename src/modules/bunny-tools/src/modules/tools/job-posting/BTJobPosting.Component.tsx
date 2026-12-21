@@ -2,11 +2,12 @@
 
 // BTJobPosting.Component.tsx — paste/upload a posting and review the analysis.
 
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Link2, Loader2, Upload } from "lucide-react";
 import { btGetTool } from "../../catalog/BTCatalog.tools";
-import { BT_LIMITS, btErrorMessage } from "../../../btFunctions";
+import { BT_LIMITS, btErrorMessage, btTruncate } from "../../../btFunctions";
 import { btApiHeaders } from "../../../BTSecurity";
+import type { BTSavedRun } from "../../../types/BTTypes";
 import { useBTToolContext } from "../../shared/BTToolContext.Hooks";
 import { BTToolContextBar } from "../../shared/BTToolContextBar";
 import { BTToolLayout } from "../../shared/BTToolLayout";
@@ -53,6 +54,17 @@ export function BTJobPostingComponent() {
   const [savedRunId, setSavedRunId] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const ctx = useBTToolContext(TOOL, BT_JOB_POSTING_TEMPLATE, []);
+
+  const loadSavedRun = useCallback((run: BTSavedRun) => {
+    const saved = run.input ?? {};
+    if (typeof saved.posting !== "string") return;
+    setInput({
+      posting: saved.posting,
+      background: typeof saved.background === "string" ? saved.background : "",
+      sourceMode: saved.sourceMode === "url" ? "url" : "content",
+      url: typeof saved.url === "string" ? saved.url : "",
+    });
+  }, []);
 
   const run = async () => {
     if (!input.posting.trim()) {
@@ -163,6 +175,7 @@ export function BTJobPostingComponent() {
       error={error}
       onDismissError={() => setError(null)}
       onRetry={run}
+      onSavedRunSelected={loadSavedRun}
       input={
         <>
           <BTField label="Source">
@@ -180,20 +193,24 @@ export function BTJobPostingComponent() {
               ]}
             />
           </BTField>
-          {input.sourceMode === "url" && (
-            <div className="rounded-xl border border-[#ece2d0] bg-[#fffdf8] p-3">
-              <BTField
-                label="Job posting URL"
-                hint="Indeed PH (viewjob or posting pages) or https://ph.jobstreet.com/job/{number}"
-              >
-                <BTTextInput
-                  value={input.url ?? ""}
-                  onChange={(event) =>
-                    setInput((previous) => ({ ...previous, url: event.target.value }))
-                  }
-                  placeholder="https://ph.indeed.com/viewjob?jk=… or https://ph.jobstreet.com/job/…"
-                />
-              </BTField>
+          <div className="rounded-xl border border-[#ece2d0] bg-[#fffdf8] p-3">
+            <BTField
+              label={
+                input.sourceMode === "url"
+                  ? "Job posting URL"
+                  : "Job posting URL (optional)"
+              }
+              hint="Indeed PH (viewjob or posting pages) or https://ph.jobstreet.com/job/{number}"
+            >
+              <BTTextInput
+                value={input.url ?? ""}
+                onChange={(event) =>
+                  setInput((previous) => ({ ...previous, url: event.target.value }))
+                }
+                placeholder="https://ph.indeed.com/viewjob?jk=… or https://ph.jobstreet.com/job/…"
+              />
+            </BTField>
+            {input.sourceMode === "url" && (
               <div className="mt-2 flex justify-end">
                 <BTButton
                   variant="secondary"
@@ -208,8 +225,8 @@ export function BTJobPostingComponent() {
                   {scraping ? "Fetching…" : "Get content from URL"}
                 </BTButton>
               </div>
-            </div>
-          )}
+            )}
+          </div>
           <div className="flex items-center justify-between">
             <BTField label="Job posting content" required>
               <span className="text-[11px] text-[#8a7960]">
@@ -268,6 +285,7 @@ export function BTJobPostingComponent() {
         output ? (
           <BTJobPostingOutputView
             output={output}
+            sourceUrl={input.url}
             onGenerateQuestions={(difficulty) => void generateQuestions(difficulty)}
             generatingDifficulty={generatingDifficulty}
             questionsError={questionsError}
@@ -282,7 +300,19 @@ export function BTJobPostingComponent() {
         output ? (
           <BTSaveBar
             tool={TOOL}
-            title="Job posting review"
+            title={
+              output.proposedTitle?.trim() ||
+              btTruncate(
+                input.posting
+                  .split(/\r?\n/)
+                  .map((line) => line.trim())
+                  .find((line) => line.length > 0) ??
+                  input.url?.trim() ??
+                  "",
+                80,
+              ) ||
+              "Job posting review"
+            }
             input={input as unknown as Record<string, unknown>}
             output={output as unknown as Record<string, unknown>}
             contentType="markdown"

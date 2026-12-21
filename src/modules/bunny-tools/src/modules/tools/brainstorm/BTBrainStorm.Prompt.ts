@@ -18,6 +18,7 @@ export interface BTBrainStormInput {
 export interface BTBrainStormIdea {
   idea: string;
   rationale: string;
+  expansion?: string;
 }
 
 export interface BTBrainStormCluster {
@@ -28,6 +29,7 @@ export interface BTBrainStormCluster {
 export interface BTBrainStormWildcard {
   idea: string;
   whyItMightWork: string;
+  expansion?: string;
 }
 
 export interface BTBrainStormExperiment {
@@ -98,7 +100,29 @@ Target Idea Count (across theme clusters): {{ideaCount}}
 
 Instructions for your response:
 - Distribute roughly {{ideaCount}} focused ideas across distinct, non-overlapping theme clusters.
+- Every theme cluster must have a short, specific, non-empty theme name; never return an empty theme.
 - Give each idea a concrete name/hook and a one-sentence rationale explaining its leverage.
 - Provide 2–4 wildcards that challenge default assumptions or borrow from outside the domain, with why each could unexpectedly work.
 - Provide 2–4 concrete next experiments with measurable success metrics, a timebox, and what would falsify the hypothesis.
 - Also provide interactive follow-up angles (e.g., "go deeper on cluster X", "apply a stricter constraint", "combine two ideas", or "poke holes / risk-check") so the user can iterate interactively rather than starting from scratch.`;
+
+export const BT_BRAINSTORM_EXPAND_SYSTEM = `You are a sharp brainstorming facilitator expanding one selected idea into a practical explainer. Write 300–500 words in Markdown about only the selected idea, grounded in the brainstorm topic, constraints, cluster theme, and rationale. Use these exact section headings: "## Overview", "## Why it matters", "## How it works", "## How to start", "## Risks and trade-offs", and "## How to validate". Be concrete and specific; do not repeat the full brainstorm or invent unrelated ideas.`;
+
+export const BT_BRAINSTORM_EXPAND_TEMPLATE = `Expand this selected brainstorm idea.
+
+Topic / Idea:
+{{topic}}
+
+Constraints & Context:
+{{constraints}}
+
+Theme cluster:
+{{clusterTheme}}
+
+Selected idea:
+{{idea}}
+
+Rationale:
+{{rationale}}
+
+Return a 300–500 word Markdown explainer with the required section headings.`;

@@ -23,8 +23,14 @@ import {
   type BTBrainStormMode,
   type BTBrainStormOutput,
 } from "./BTBrainStorm.Prompt";
-import { btRunBrainStorm } from "./BTBrainStorm.Server";
-import { BTBrainStormOutputView } from "./BTBrainStorm.Output";
+import {
+  btExpandBrainStormIdea,
+  btRunBrainStorm,
+} from "./BTBrainStorm.Server";
+import {
+  BTBrainStormOutputView,
+  type BTBrainStormExpansionTarget,
+} from "./BTBrainStorm.Output";
 
 const TOOL = btGetTool("brainstorm")!;
 const KNOWN_VALUES = ["topic", "constraints", "ideaCount"];
@@ -69,6 +75,53 @@ export function BTBrainStormComponent() {
       previousIdeas,
     }));
     void runWith({ steeringNotes: prompt, previousIdeas });
+  };
+
+  const expandIdea = async (
+    target: BTBrainStormExpansionTarget,
+  ): Promise<string> => {
+    const text = await btExpandBrainStormIdea({
+      topic: input.topic,
+      constraints: input.constraints,
+      clusterTheme: target.clusterTheme,
+      idea: target.idea,
+      rationale: target.rationale,
+      aiConfig: ctx.context.aiConfig,
+      temperature: ctx.context.aiConfig?.temperature,
+    });
+    setOutput((previous) => {
+      if (!previous) return previous;
+      if (target.kind === "wildcard") {
+        if (target.ideaIndex === undefined) return previous;
+        return {
+          ...previous,
+          wildcards: previous.wildcards.map((wildcard, index) =>
+            index === target.ideaIndex
+              ? { ...wildcard, expansion: text }
+              : wildcard,
+          ),
+        };
+      }
+      if (target.clusterIndex === undefined || target.ideaIndex === undefined) {
+        return previous;
+      }
+      return {
+        ...previous,
+        themeClusters: previous.themeClusters.map((cluster, clusterIndex) =>
+          clusterIndex === target.clusterIndex
+            ? {
+                ...cluster,
+                ideas: cluster.ideas.map((idea, ideaIndex) =>
+                  ideaIndex === target.ideaIndex
+                    ? { ...idea, expansion: text }
+                    : idea,
+                ),
+              }
+            : cluster,
+        ),
+      };
+    });
+    return text;
   };
 
   return (
@@ -166,7 +219,11 @@ export function BTBrainStormComponent() {
       }
       output={
         output ? (
-          <BTBrainStormOutputView output={output} onFollowUp={followUp} />
+          <BTBrainStormOutputView
+            output={output}
+            onFollowUp={followUp}
+            onExpandIdea={expandIdea}
+          />
         ) : (
           <div className="flex min-h-48 items-center justify-center p-6 text-sm text-[#8a7960]">
             Run the tool to see output here.

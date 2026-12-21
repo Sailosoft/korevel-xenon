@@ -8,7 +8,8 @@
 
 FROM oven/bun:1.4.2-alpine AS base
 # libc6-compat lets glibc-linked native prebuilds run on musl.
-RUN apk add --no-cache libc6-compat
+# curl is required by the Bunny Tools job-posting scraper (spawns the binary).
+RUN apk add --no-cache libc6-compat curl ca-certificates
 WORKDIR /app
 
 # ── dependencies ────────────────────────────────────────────────────────────
@@ -44,7 +45,9 @@ ENV NODE_ENV=production \
     PORT=3000 \
     HOSTNAME=0.0.0.0
 
-RUN addgroup --system --gid 1001 nodejs \
+# curl is required by the Bunny Tools job-posting scraper (spawns the binary).
+RUN apk add --no-cache curl ca-certificates \
+ && addgroup --system --gid 1001 nodejs \
  && adduser --system --uid 1001 nextjs
 
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public

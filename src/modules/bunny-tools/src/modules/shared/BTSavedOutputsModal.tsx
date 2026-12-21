@@ -20,6 +20,7 @@ import {
   btDownloadText,
   btExportFilename,
   btExportFormat,
+  btOutputToText,
 } from "../../btFunctions.export";
 import { btGetTool } from "../catalog/BTCatalog.tools";
 import {
@@ -129,9 +130,7 @@ export function BTSavedOutputsModal() {
     const { mime } = btExportFormat(run.contentType);
     btDownloadText(
       btExportFilename(run.title, run.contentType),
-      typeof run.output === "string"
-        ? run.output
-        : JSON.stringify(run.output, null, 2),
+      btOutputToText(run.output, run.contentType),
       mime,
     );
   };

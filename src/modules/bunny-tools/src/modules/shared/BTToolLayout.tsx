@@ -9,15 +9,16 @@
 // saved-outputs menu inside it, and selecting a saved run swaps the Output pane
 // to that tool's custom layout until the user returns to the live result.
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BookMarked, Download, Trash2, X } from "lucide-react";
-import type { BTToolMeta } from "../../types/BTTypes";
+import type { BTSavedRun, BTToolMeta } from "../../types/BTTypes";
 import { BT_TOOL_CATEGORY_LABELS } from "../catalog/BTCatalog.tools";
 import { btErrorMessage } from "../../btFunctions";
 import {
   btDownloadText,
   btExportFilename,
   btExportFormat,
+  btOutputToText,
 } from "../../btFunctions.export";
 import { btDeleteSavedRun } from "../library/BTLibrary.Repository";
 import {
@@ -36,6 +37,7 @@ export interface BTToolLayoutProps {
   error?: string | null;
   onDismissError?: () => void;
   onRetry?: () => void;
+  onSavedRunSelected?: (run: BTSavedRun) => void;
   children?: ReactNode;
 }
 
@@ -57,21 +59,29 @@ function BTToolLayoutContent({
   error,
   onDismissError,
   onRetry,
+  onSavedRunSelected,
   children,
 }: BTToolLayoutProps) {
   const saved = useBTSavedOutput();
   const selectedRun = saved?.selectedRun ?? null;
   const [savedError, setSavedError] = useState<string | null>(null);
+  const onSavedRunSelectedRef = useRef(onSavedRunSelected);
   const Icon = tool.icon;
+
+  useEffect(() => {
+    onSavedRunSelectedRef.current = onSavedRunSelected;
+  }, [onSavedRunSelected]);
+
+  useEffect(() => {
+    if (selectedRun) onSavedRunSelectedRef.current?.(selectedRun);
+  }, [selectedRun]);
 
   const exportSaved = () => {
     if (!selectedRun) return;
     const { mime } = btExportFormat(selectedRun.contentType);
     btDownloadText(
       btExportFilename(selectedRun.title, selectedRun.contentType),
-      typeof selectedRun.output === "string"
-        ? selectedRun.output
-        : JSON.stringify(selectedRun.output, null, 2),
+      btOutputToText(selectedRun.output, selectedRun.contentType),
       mime,
     );
   };
@@ -155,13 +165,16 @@ function BTToolLayoutContent({
         </section>
 
         <section className="bt-card flex min-w-0 flex-col">
-          <div className="bt-card-header flex items-center justify-between text-sm">
-            <span>Output</span>
-            {selectedRun && (
-              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
-                Saved · {selectedRun.contentType}
-              </span>
-            )}
+          <div className="bt-card-header flex flex-wrap items-center justify-between gap-2 text-sm">
+            <div className="flex items-center gap-2">
+              <span>Output</span>
+              {selectedRun && (
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
+                  Saved · {selectedRun.contentType}
+                </span>
+              )}
+            </div>
+            {!selectedRun && saveBar}
           </div>
           <div className="bt-card-body flex flex-1 flex-col gap-3">
             {selectedRun ? (
@@ -219,7 +232,6 @@ function BTToolLayoutContent({
               <>
                 {toolbar}
                 <div className="min-h-48 flex-1 overflow-auto">{output}</div>
-                {saveBar}
               </>
             )}
           </div>

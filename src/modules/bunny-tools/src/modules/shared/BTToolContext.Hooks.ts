@@ -27,6 +27,7 @@ const EMPTY_SKILLS: BTSkill[] = [];
 const EMPTY_VARIABLES: BTVariable[] = [];
 
 export interface BTToolContextState {
+  toolName: string;
   agents: BTAgent[];
   skills: BTSkill[];
   variables: BTVariable[];
@@ -54,7 +55,7 @@ export interface BTToolContextState {
 export function useBTToolContext(
   tool: Pick<
     BTToolMeta,
-    "id" | "supportsAgent" | "supportsSkills" | "supportsVariables"
+    "id" | "shortName" | "supportsAgent" | "supportsSkills" | "supportsVariables"
   >,
   template?: string,
   knownValues: string[] = [],
@@ -162,6 +163,7 @@ export function useBTToolContext(
   );
 
   return {
+    toolName: tool.shortName,
     agents,
     skills,
     variables,

@@ -158,6 +158,159 @@ export function btOutputToText(
   return btStructuredToMarkdown(output);
 }
 
+function btMarkdownLabelKey(key: string): boolean {
+  return (
+    key === "title" ||
+    key === "name" ||
+    key === "label" ||
+    key === "idea" ||
+    key === "keyword" ||
+    key === "requirement" ||
+    key === "experiment" ||
+    key === "question" ||
+    key === "habit" ||
+    key === "theme"
+  );
+}
+
+function btMarkdownObjectLabel(record: Record<string, unknown>): string {
+  for (const key of Object.keys(record)) {
+    if (!btMarkdownLabelKey(key)) continue;
+    const value = record[key];
+    if (typeof value === "string" && value.trim().length > 0) {
+      return value.trim();
+    }
+  }
+  for (const value of Object.values(record)) {
+    if (typeof value === "string" && value.trim().length > 0) {
+      return value.trim();
+    }
+  }
+  return "";
+}
+
+function btMarkdownInline(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  if (Array.isArray(value)) {
+    return value.map(btMarkdownInline).filter(Boolean).join(", ");
+  }
+  if (typeof value === "object") {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return String(value);
+    }
+  }
+  return String(value);
+}
+
+function btMarkdownField(
+  key: string,
+  value: unknown,
+  indentLevel: number,
+): string[] {
+  const indent = "  ".repeat(indentLevel);
+  if (Array.isArray(value)) {
+    if (value.length === 0) {
+      return [`${indent}- **${btTitleCase(key)}:** _None._`];
+    }
+    return [
+      `${indent}- **${btTitleCase(key)}:**`,
+      ...btMarkdownList(value, indentLevel + 1),
+    ];
+  }
+  if (value !== null && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    const entries = Object.entries(record);
+    if (entries.length === 0) {
+      return [`${indent}- **${btTitleCase(key)}:** _None._`];
+    }
+    return [
+      `${indent}- **${btTitleCase(key)}:**`,
+      ...btMarkdownFields(record, indentLevel + 1),
+    ];
+  }
+  const text = btMarkdownInline(value);
+  if (!text) return [];
+  const continuation = "\n" + "  ".repeat(indentLevel + 1);
+  return [`${indent}- **${btTitleCase(key)}:** ${text.replace(/\n/g, continuation)}`];
+}
+
+function btMarkdownFields(
+  record: Record<string, unknown>,
+  indentLevel: number,
+): string[] {
+  const lines: string[] = [];
+  for (const [key, value] of Object.entries(record)) {
+    lines.push(...btMarkdownField(key, value, indentLevel));
+  }
+  return lines;
+}
+
+function btMarkdownList(value: unknown[], indentLevel: number): string[] {
+  const indent = "  ".repeat(indentLevel);
+  const lines: string[] = [];
+  for (const entry of value) {
+    if (entry === null || entry === undefined) continue;
+    if (Array.isArray(entry)) {
+      lines.push(`${indent}-`);
+      lines.push(...btMarkdownList(entry, indentLevel + 1));
+      continue;
+    }
+    if (typeof entry === "object") {
+      const record = entry as Record<string, unknown>;
+      const label = btMarkdownObjectLabel(record);
+      const entries = Object.entries(record);
+      if (label) {
+        lines.push(`${indent}- **${label}**`);
+        const labelFields = new Set(
+          entries
+            .filter(
+              ([key, field]) =>
+                btMarkdownLabelKey(key) &&
+                typeof field === "string" &&
+                field.trim() === label,
+            )
+            .map(([key]) => key),
+        );
+        for (const [key, field] of entries) {
+          if (labelFields.has(key)) continue;
+          lines.push(...btMarkdownField(key, field, indentLevel + 1));
+        }
+      } else if (entries.length > 0) {
+        lines.push(`${indent}-`);
+        lines.push(...btMarkdownFields(record, indentLevel + 1));
+      }
+      continue;
+    }
+    const text = btMarkdownInline(entry);
+    if (text) {
+      lines.push(`${indent}- ${text}`);
+    }
+  }
+  return lines;
+}
+
+function btMarkdownBlock(value: unknown, indentLevel: number): string[] {
+  if (value === null || value === undefined) return [];
+  if (Array.isArray(value)) {
+    if (value.length === 0) return ["_None._"];
+    return btMarkdownList(value, indentLevel);
+  }
+  if (typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    const entries = Object.entries(record);
+    if (entries.length === 0) return ["_None._"];
+    return btMarkdownFields(record, indentLevel);
+  }
+  const text = btMarkdownInline(value);
+  return text ? [text] : [];
+}
+
 /**
  * Best-effort Markdown rendering for a structured (JSON) tool result.
  * Objects become nested headings; arrays become bullet lists.
@@ -172,51 +325,11 @@ export function btStructuredToMarkdown(
   for (const [key, item] of Object.entries(value)) {
     const heading = "#".repeat(Math.min(6, depth + 2));
     lines.push(`${heading} ${btTitleCase(key)}`);
-
-    if (Array.isArray(item)) {
-      if (item.length === 0) {
-        lines.push("_None._");
-      } else {
-        for (const entry of item) {
-          if (entry !== null && typeof entry === "object") {
-            const record = entry as Record<string, unknown>;
-            const label =
-              (typeof record.title === "string" && record.title) ||
-              (typeof record.name === "string" && record.name) ||
-              (typeof record.label === "string" && record.label) ||
-              "";
-            if (label) {
-              lines.push(`- **${label}**`);
-              for (const [subKey, subValue] of Object.entries(record)) {
-                if (subKey === "title" || subKey === "name" || subKey === "label") {
-                  continue;
-                }
-                lines.push(`  - ${btTitleCase(subKey)}: ${btInline(subValue)}`);
-              }
-            } else {
-              lines.push(`- ${btInline(record)}`);
-            }
-          } else {
-            lines.push(`- ${btInline(entry)}`);
-          }
-        }
-      }
-    } else if (item !== null && typeof item === "object") {
-      lines.push(btStructuredToMarkdown(item as Record<string, unknown>, depth + 1));
-    } else {
-      lines.push(btInline(item));
-    }
+    lines.push(...btMarkdownBlock(item, 0));
     lines.push("");
   }
 
   return lines.join("\n").trim();
-}
-
-function btInline(value: unknown): string {
-  if (value === null || value === undefined) return "";
-  if (Array.isArray(value)) return value.map(btInline).join(", ");
-  if (typeof value === "object") return JSON.stringify(value);
-  return String(value);
 }
 
 /** Convert camelCase / snake_case keys to Title Case. */

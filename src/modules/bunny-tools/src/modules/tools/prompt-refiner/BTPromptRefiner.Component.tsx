@@ -23,6 +23,7 @@ import {
 } from "./BTPromptRefiner.Prompt";
 import { btRefinePrompt, btRunPromptRefiner } from "./BTPromptRefiner.Server";
 import { BTPromptRefinerOutputView } from "./BTPromptRefiner.Output";
+import { BTPromptRefinerStudio } from "./BTPromptRefiner.Studio";
 
 const TOOL = btGetTool("prompt-refiner")!;
 
@@ -141,6 +142,32 @@ export function BTPromptRefinerComponent() {
         suggestions: previous?.suggestions ?? [],
       }));
     }
+  };
+
+  const applyStudioPrompt = (prompt: string, versionId?: string) => {
+    const version = versionId
+      ? versions.find((item) => item.id === versionId)
+      : undefined;
+    if (version) {
+      restore(version);
+      return;
+    }
+    const id = nextVersionId();
+    setOutput((previous) => ({
+      prompt,
+      changes: previous?.changes ?? [],
+      suggestions: previous?.suggestions ?? [],
+    }));
+    setVersions((previous) => [
+      ...previous,
+      {
+        id,
+        createdAt: new Date().toISOString(),
+        label: "Prompt Studio pick",
+        output: prompt,
+      },
+    ]);
+    setCurrentVersionId(id);
   };
 
   return (
@@ -277,6 +304,14 @@ export function BTPromptRefinerComponent() {
                 </BTButton>
               </div>
             </section>
+
+            <BTPromptRefinerStudio
+              initialPrompt={input.initialPrompt}
+              versions={versions}
+              currentPrompt={output.prompt}
+              context={ctx.context}
+              onUsePrompt={applyStudioPrompt}
+            />
           </div>
         ) : (
           <div className="flex min-h-48 items-center justify-center p-6 text-sm text-[#8a7960]">

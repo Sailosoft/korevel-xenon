@@ -7,6 +7,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   BookMarked,
+  BookOpen,
   Braces,
   Brain,
   Briefcase,
@@ -168,6 +169,11 @@ export const BT_NAV_SECTIONS: BTNavSection[] = [
     items: [
       { href: "/modules/bunny-tools/brainstorm", label: "BrainStorm", icon: Lightbulb },
       { href: "/modules/bunny-tools/roadmap", label: "RoadMap", icon: Map },
+      {
+        href: "/modules/bunny-tools/roadmap-content",
+        label: "RoadMapContent",
+        icon: BookOpen,
+      },
       { href: "/modules/bunny-tools/task-builder", label: "Task Builder", icon: ListChecks },
       { href: "/modules/bunny-tools/gamer", label: "Gamer", icon: Gamepad2 },
     ],

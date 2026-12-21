@@ -31,6 +31,11 @@ const JOB_POSTING_SCHEMA: HelixAISchemaOptions = {
   name: "bt_job_posting_review",
   description: "A structured deconstruction of a job posting.",
   properties: {
+    proposedTitle: {
+      type: "string",
+      description:
+        "A concise proposed title for this job posting review, e.g. 'Senior Backend Engineer — Acme Corp'.",
+    },
     coreMission: { type: "string", description: "The true core mission of the role." },
     frequencyAndWeighting: {
       type: "array",
@@ -89,6 +94,8 @@ function toArray(value: unknown): string[] {
 
 function normalize(result: Record<string, unknown>): BTJobPostingAnalysis {
   return {
+    proposedTitle:
+      typeof result.proposedTitle === "string" ? result.proposedTitle.trim() : "",
     coreMission: typeof result.coreMission === "string" ? result.coreMission : "",
     frequencyAndWeighting: Array.isArray(result.frequencyAndWeighting)
       ? (result.frequencyAndWeighting as Array<Record<string, unknown>>)
