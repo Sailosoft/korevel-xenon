@@ -114,8 +114,12 @@ function postJsonWithCurl(
     child.stderr.on("data", (chunk: string) => {
       stderr += chunk;
     });
-    child.on("error", (error) => {
+    child.on("error", (error: NodeJS.ErrnoException) => {
       clearTimeout(timer);
+      if (error.code === "ENOENT") {
+        reject(new Error(`The ${CURL_BIN} binary is not installed on this server.`));
+        return;
+      }
       reject(error);
     });
     child.on("close", (code) => {

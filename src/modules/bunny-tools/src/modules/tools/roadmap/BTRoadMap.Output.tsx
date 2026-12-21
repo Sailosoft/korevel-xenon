@@ -1,15 +1,23 @@
 "use client";
 
-// BTRoadMap.Output.tsx — custom live-result renderer for RoadMap:
-// phase accordion, skill/resource Google-search chips, and a habit explainer
-// modal backed by `btExpandHabit`.
-
-import { useEffect, useState } from "react";
-import { BookOpen, ChevronDown, Loader2, Search, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  BookOpen,
+  CheckCircle2,
+  ChevronDown,
+  Loader2,
+  Search,
+  X,
+} from "lucide-react";
 import { registerBuiltinAdapters, RenderView } from "@/src/modules/render";
-import { btErrorMessage, btGoogleSearchUrl } from "../../../btFunctions";
+import { btErrorMessage } from "../../../btFunctions";
 import type { BTAiConfig } from "../../../types/BTTypes";
-import type { BTRoadMapOutput, BTRoadMapPhase } from "./BTRoadMap.Prompt";
+import { BTGoogleSearchModal } from "../../shared/BTGoogleSearchModal";
+import {
+  btNormalizeRoadmapHabitExplanations,
+  type BTRoadMapOutput,
+  type BTRoadMapPhase,
+} from "./BTRoadMap.Prompt";
 import { btExpandHabit } from "./BTRoadMap.Server";
 
 let btRoadmapAdaptersRegistered = false;
@@ -19,10 +27,6 @@ interface HabitState {
   content: string;
   loading: boolean;
   error: string | null;
-}
-
-function openSearch(query: string) {
-  window.open(btGoogleSearchUrl(query), "_blank", "noopener,noreferrer");
 }
 
 function PhaseList({ title, items }: { title: string; items: string[] }) {
@@ -50,6 +54,7 @@ function PhaseList({ title, items }: { title: string; items: string[] }) {
 export interface BTRoadMapOutputViewProps {
   output: BTRoadMapOutput;
   aiConfig?: BTAiConfig;
+  onHabitGenerated?: (habit: string, content: string) => void | Promise<void>;
 }
 
 /**
@@ -118,9 +123,24 @@ function PhasesAccordion({ phases }: { phases: BTRoadMapPhase[] }) {
 export function BTRoadMapOutputView({
   output,
   aiConfig,
+  onHabitGenerated,
 }: BTRoadMapOutputViewProps) {
   const phaseKey = output.phases.map((phase) => phase.name).join("|");
   const [habitState, setHabitState] = useState<HabitState | null>(null);
+  const [searchQuery, setSearchQuery] = useState<string | null>(null);
+
+  const explanations = useMemo(
+    () => btNormalizeRoadmapHabitExplanations(output.habitExplanations),
+    [output.habitExplanations],
+  );
+  const explanationsByHabit = useMemo(
+    () => new Map(explanations.map((item) => [item.habit, item])),
+    [explanations],
+  );
+  const generatedCount = useMemo(
+    () => output.habits.filter((habit) => explanationsByHabit.has(habit)).length,
+    [output.habits, explanationsByHabit],
+  );
 
   useEffect(() => {
     if (btRoadmapAdaptersRegistered) return;
@@ -128,7 +148,18 @@ export function BTRoadMapOutputView({
     btRoadmapAdaptersRegistered = true;
   }, []);
 
-  const expandHabit = async (habit: string) => {
+  const openHabit = async (habit: string) => {
+    const existing = explanationsByHabit.get(habit);
+    if (existing) {
+      setHabitState({
+        habit,
+        content: existing.content,
+        loading: false,
+        error: null,
+      });
+      return;
+    }
+    if (!onHabitGenerated) return;
     setHabitState({ habit, content: "", loading: true, error: null });
     try {
       const text = await btExpandHabit({
@@ -137,6 +168,7 @@ export function BTRoadMapOutputView({
         aiConfig,
         temperature: aiConfig?.temperature,
       });
+      await onHabitGenerated(habit, text);
       setHabitState({ habit, content: text, loading: false, error: null });
     } catch (error) {
       setHabitState({
@@ -170,7 +202,7 @@ export function BTRoadMapOutputView({
                 {skill}
                 <button
                   type="button"
-                  onClick={() => openSearch(skill)}
+                  onClick={() => setSearchQuery(skill)}
                   className="rounded-full p-1 text-amber-700 hover:bg-amber-200"
                   title={`Search "${skill}"`}
                 >
@@ -184,24 +216,42 @@ export function BTRoadMapOutputView({
 
       {output.habits.length > 0 && (
         <div>
-          <h3 className="mb-2 text-sm font-semibold text-[#2a2118]">Habits</h3>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-[#2a2118]">Habits</h3>
+            <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-800">
+              {generatedCount}/{output.habits.length} explained
+            </span>
+          </div>
           <div className="flex flex-wrap gap-1.5">
-            {output.habits.map((habit, index) => (
-              <span
-                key={`${habit}-${index}`}
-                className="flex items-center gap-1 rounded-full bg-emerald-50 py-1 pl-2.5 pr-1 text-xs text-emerald-800"
-              >
-                {habit}
-                <button
-                  type="button"
-                  onClick={() => void expandHabit(habit)}
-                  className="rounded-full p-1 text-emerald-700 hover:bg-emerald-100"
-                  title={`Explain "${habit}"`}
+            {output.habits.map((habit, index) => {
+              const generated = explanationsByHabit.has(habit);
+              return (
+                <span
+                  key={`${habit}-${index}`}
+                  className="flex items-center gap-1 rounded-full bg-emerald-50 py-1 pl-2.5 pr-1 text-xs text-emerald-800"
                 >
-                  <BookOpen className="h-3 w-3" />
-                </button>
-              </span>
-            ))}
+                  {habit}
+                  {(generated || onHabitGenerated) && (
+                    <button
+                      type="button"
+                      onClick={() => void openHabit(habit)}
+                      className="rounded-full p-1 text-emerald-700 hover:bg-emerald-100"
+                      title={
+                        generated
+                          ? `View explanation for "${habit}"`
+                          : `Explain "${habit}"`
+                      }
+                    >
+                      {generated ? (
+                        <CheckCircle2 className="h-3 w-3" />
+                      ) : (
+                        <BookOpen className="h-3 w-3" />
+                      )}
+                    </button>
+                  )}
+                </span>
+              );
+            })}
           </div>
         </div>
       )}
@@ -214,7 +264,7 @@ export function BTRoadMapOutputView({
               <button
                 key={`${resource}-${index}`}
                 type="button"
-                onClick={() => openSearch(resource)}
+                onClick={() => setSearchQuery(resource)}
                 className="flex items-center justify-between gap-2 rounded-lg border border-[#ece2d0] bg-white px-3 py-2 text-left text-sm text-[#5a4630] hover:bg-amber-50"
               >
                 <span>{resource}</span>
@@ -249,7 +299,18 @@ export function BTRoadMapOutputView({
                 </div>
               )}
               {habitState.error && (
-                <p className="text-sm text-rose-600">{habitState.error}</p>
+                <div className="flex flex-col items-start gap-2">
+                  <p className="text-sm text-rose-600">{habitState.error}</p>
+                  {onHabitGenerated && (
+                    <button
+                      type="button"
+                      onClick={() => void openHabit(habitState.habit)}
+                      className="rounded-lg border border-[#ece2d0] bg-white px-2.5 py-1 text-xs font-medium text-[#5a4630] hover:bg-amber-50"
+                    >
+                      Retry
+                    </button>
+                  )}
+                </div>
               )}
               {habitState.content && (
                 <RenderView format="markdown" content={habitState.content} />
@@ -258,6 +319,11 @@ export function BTRoadMapOutputView({
           </div>
         </div>
       )}
+
+      <BTGoogleSearchModal
+        query={searchQuery}
+        onClose={() => setSearchQuery(null)}
+      />
     </div>
   );
 }

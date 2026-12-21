@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import BTShellSidebar from "./BTShell.sidebar";
 import BTShellHeader from "./BTShell.header";
 import { BT_SHELL_THEME, type BTShellConfig } from "./BTShell.config";
+import { BTNewSessionProvider } from "../shared/BTNewSession.Context";
 
 /** Distinct from the sidebar's collapsed-section key so they never collide. */
 const BT_SIDEBAR_OPEN_KEY = "bt-shell-sidebar-open";
@@ -25,6 +26,7 @@ export interface BTShellProps {
 
 export function BTShell({ config, children }: BTShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sessionKey, setSessionKey] = useState(0);
   const theme = { ...BT_SHELL_THEME, ...config.theme };
 
   useEffect(() => {
@@ -75,40 +77,48 @@ export function BTShell({ config, children }: BTShellProps) {
     if (window.matchMedia(BT_MOBILE_QUERY).matches) setSidebarOpen(false);
   }, []);
 
+  const startNewSession = useCallback(() => {
+    setSessionKey((previous) => previous + 1);
+  }, []);
+
   return (
-    <div className={`flex h-screen overflow-hidden ${theme.bgWindow}`}>
-      <div
-        className={`fixed inset-0 z-20 bg-black/40 backdrop-blur-sm transition-opacity duration-300 md:hidden ${
-          sidebarOpen ? "visible opacity-100" : "invisible opacity-0"
-        }`}
-        onClick={closeSidebar}
-        aria-hidden
-      />
-
-      <BTShellSidebar
-        theme={theme}
-        brand={config.brand}
-        sections={config.sections}
-        isOpen={sidebarOpen}
-        onClose={closeSidebar}
-        onNavigate={handleNavigate}
-        profile={config.profile}
-        storageKey={config.storageKey}
-      />
-
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <BTShellHeader
-          theme={theme}
-          title={config.title}
-          onToggleSidebar={toggleSidebar}
+    <BTNewSessionProvider value={{ sessionKey, startNewSession }}>
+      <div className={`flex h-screen overflow-hidden ${theme.bgWindow}`}>
+        <div
+          className={`fixed inset-0 z-20 bg-black/40 backdrop-blur-sm transition-opacity duration-300 md:hidden ${
+            sidebarOpen ? "visible opacity-100" : "invisible opacity-0"
+          }`}
+          onClick={closeSidebar}
+          aria-hidden
         />
-        <main
-          className={`bt-scroll min-w-0 flex-1 overflow-y-auto p-3 md:p-6 ${theme.bgWindow}`}
-        >
-          {children}
-        </main>
+
+        <BTShellSidebar
+          theme={theme}
+          brand={config.brand}
+          sections={config.sections}
+          isOpen={sidebarOpen}
+          onClose={closeSidebar}
+          onNavigate={handleNavigate}
+          profile={config.profile}
+          storageKey={config.storageKey}
+        />
+
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          <BTShellHeader
+            theme={theme}
+            title={config.title}
+            onToggleSidebar={toggleSidebar}
+          />
+          <main
+            className={`bt-scroll min-w-0 flex-1 overflow-y-auto p-3 md:p-6 ${theme.bgWindow}`}
+          >
+            <div key={sessionKey} className="contents">
+              {children}
+            </div>
+          </main>
+        </div>
       </div>
-    </div>
+    </BTNewSessionProvider>
   );
 }
 

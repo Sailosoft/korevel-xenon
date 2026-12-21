@@ -5,7 +5,7 @@
 // the generic path.
 
 import { useState } from "react";
-import { FileText, Lightbulb, Loader2, Search, Sparkles } from "lucide-react";
+import { ExternalLink, FileText, Lightbulb, Loader2, Search, Sparkles } from "lucide-react";
 import { btGetTool } from "../../catalog/BTCatalog.tools";
 import { btGoogleSearchUrl } from "../../../btFunctions";
 import { BTSectionList } from "../../shared/BTStructuredView";
@@ -92,13 +92,26 @@ function openArticle(payload: BTArticleReadModePayload): boolean {
 
 export interface BTJobPostingOutputViewProps {
   output: BTJobPostingOutput;
+  sourceUrl?: string;
   onGenerateQuestions?: (difficulty: BTJobPostingDifficulty) => void;
   generatingDifficulty?: BTJobPostingDifficulty | null;
   questionsError?: string | null;
 }
 
+function btSafeHttpUrl(raw?: string): string | null {
+  if (!raw?.trim()) return null;
+  try {
+    const url = new URL(raw.trim());
+    if (url.protocol === "http:" || url.protocol === "https:") return url.toString();
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export function BTJobPostingOutputView({
   output,
+  sourceUrl,
   onGenerateQuestions,
   generatingDifficulty = null,
   questionsError,
@@ -125,6 +138,8 @@ export function BTJobPostingOutputView({
     (questions) => (questions?.length ?? 0) > 0,
   );
   const showQuestionsSection = Boolean(onGenerateQuestions) || hasAnyQuestions;
+  const proposedTitle = output.proposedTitle?.trim();
+  const safeSourceUrl = btSafeHttpUrl(sourceUrl);
 
   const renderBubbleActions = (section: BTOutputSection, item: string) => {
     if (section.title !== "Topics to review" && section.title !== "Must-haves") {
@@ -169,6 +184,31 @@ export function BTJobPostingOutputView({
 
   return (
     <div className="flex flex-col gap-4">
+      {(proposedTitle || safeSourceUrl) && (
+        <header className="flex flex-wrap items-start justify-between gap-2 border-b border-[#ece2d0] pb-3">
+          <div className="min-w-0">
+            {proposedTitle && (
+              <h2 className="text-base font-bold text-[#2a2118]">{proposedTitle}</h2>
+            )}
+            {safeSourceUrl && (
+              <p className="mt-0.5 truncate text-[11px] text-[#8a7960]">
+                {safeSourceUrl}
+              </p>
+            )}
+          </div>
+          {safeSourceUrl && (
+            <a
+              href={safeSourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex flex-shrink-0 items-center gap-1.5 rounded-lg border border-[#ece2d0] bg-white px-2.5 py-1.5 text-[11px] font-medium text-[#5a4630] hover:bg-amber-50"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              Open original posting
+            </a>
+          )}
+        </header>
+      )}
       <BTSectionList
         sections={output.sections}
         renderBubbleActions={renderBubbleActions}

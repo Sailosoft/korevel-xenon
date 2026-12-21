@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { RotateCw } from "lucide-react";
+import { useMemo, useState } from "react";
 import { BTVariableCodeEditor, type BTCodeLanguage } from "../../shared/BTVariableCodeEditor";
-import { btBuildAppPreviewHtml, btReconcileAppEditorMeta } from "./BTAppEditor.Patch";
+import { BTAppEditorPreview } from "./BTAppEditor.Preview";
+import { btReconcileAppEditorMeta } from "./BTAppEditor.Patch";
 import type {
   BTAppEditorFileKey,
   BTAppEditorFiles,
@@ -19,29 +19,20 @@ const TABS: Array<{ key: BTAppEditorFileKey; label: string; language: BTCodeLang
 
 export interface BTAppEditorOutputViewProps {
   output: BTAppEditorOutput;
+  title?: string;
 }
 
-export function BTAppEditorOutputView({ output }: BTAppEditorOutputViewProps) {
+export function BTAppEditorOutputView({
+  output,
+  title,
+}: BTAppEditorOutputViewProps) {
   const [tab, setTab] = useState<BTAppEditorFileKey>("ui");
-  const [previewKey, setPreviewKey] = useState(0);
-  const [previewError, setPreviewError] = useState<string | null>(null);
 
   const files: BTAppEditorFiles = output.files;
   const meta: BTAppEditorMeta = useMemo(
     () => btReconcileAppEditorMeta(files, output.meta),
     [files, output.meta],
   );
-  const previewHtml = useMemo(() => btBuildAppPreviewHtml(files), [files]);
-
-  useEffect(() => {
-    const listener = (event: MessageEvent) => {
-      if (event.data && event.data.type === "bt-app-error") {
-        setPreviewError(String(event.data.message ?? "Runtime error"));
-      }
-    };
-    window.addEventListener("message", listener);
-    return () => window.removeEventListener("message", listener);
-  }, []);
 
   const active = TABS.find((item) => item.key === tab) ?? TABS[0];
 
@@ -77,33 +68,11 @@ export function BTAppEditorOutputView({ output }: BTAppEditorOutputViewProps) {
             height={360}
           />
         </div>
-        <div className="flex min-w-0 flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#5a4630]">Output</span>
-            <button
-              type="button"
-              onClick={() => {
-                setPreviewError(null);
-                setPreviewKey((value) => value + 1);
-              }}
-              className="flex items-center gap-1 rounded-lg border border-[#ece2d0] bg-white px-2 py-1 text-[11px] text-[#5a4630] hover:bg-amber-50"
-            >
-              <RotateCw className="h-3 w-3" /> Refresh
-            </button>
-          </div>
-          {previewError && (
-            <p className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] text-rose-700">
-              {previewError}
-            </p>
-          )}
-          <iframe
-            key={previewKey}
-            title="App preview"
-            sandbox="allow-scripts allow-forms allow-modals"
-            srcDoc={previewHtml}
-            className="h-[360px] w-full rounded-xl border border-[#ece2d0] bg-white"
-          />
-        </div>
+        <BTAppEditorPreview
+          files={files}
+          title={title || output.summary || "App Editor"}
+          height={360}
+        />
       </div>
       <details className="rounded-xl border border-[#ece2d0] bg-[#fbf7ef] p-2 text-xs text-[#5a4630]">
         <summary className="cursor-pointer font-semibold">Metadata records</summary>

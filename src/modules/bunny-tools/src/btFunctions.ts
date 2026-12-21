@@ -136,6 +136,7 @@ export const BT_LIMITS = {
   articleWords: 4000,
   worldRegions: 12,
   worldMarkers: 40,
+  worldFeatures: 16,
   conversationTurns: 60,
   meetingActionItems: 50,
   extractorSections: 40,

@@ -6,9 +6,10 @@
 // `BTSavedOutputProvider` when one is mounted.
 
 import Link from "next/link";
-import { ChevronDown, Sparkles, Users, Variable } from "lucide-react";
+import { ChevronDown, Plus, Sparkles, Users, Variable } from "lucide-react";
 import type { BTToolContextState } from "./BTToolContext.Hooks";
 import { BTSavedOutputsModal } from "./BTSavedOutputsModal";
+import { useBTNewSession } from "./BTNewSession.Context";
 
 export interface BTToolContextBarProps {
   state: BTToolContextState;
@@ -38,6 +39,7 @@ export function BTToolContextBar({
 
   const selectedVariableNames =
     variableNames ?? variables.map((variable) => variable.name);
+  const newSession = useBTNewSession();
 
   return (
     <div className="bt-card p-3">
@@ -150,6 +152,18 @@ export function BTToolContextBar({
         )}
 
         <BTSavedOutputsModal />
+
+        {newSession && (
+          <button
+            type="button"
+            onClick={newSession.startNewSession}
+            className="bt-focus ml-auto flex items-center gap-1.5 rounded-lg border border-[#ece2d0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#5a4630] transition-colors hover:bg-amber-50"
+            title={`Start a new ${state.toolName} session`}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            New {state.toolName}
+          </button>
+        )}
       </div>
     </div>
   );

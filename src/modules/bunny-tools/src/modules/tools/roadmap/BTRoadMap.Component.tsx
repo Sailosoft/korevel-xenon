@@ -11,6 +11,7 @@ import { useBTToolContext } from "../../shared/BTToolContext.Hooks";
 import { BTToolContextBar } from "../../shared/BTToolContextBar";
 import { BTToolLayout } from "../../shared/BTToolLayout";
 import { BTSaveBar } from "../../shared/BTSaveBar";
+import { btSaveRun, btUpdateSavedRun } from "../../library/BTLibrary.Repository";
 import {
   BTButton,
   BTField,
@@ -21,6 +22,7 @@ import {
 } from "../../shared/BTForm";
 import {
   BT_ROADMAP_TEMPLATE,
+  btUpsertRoadmapHabitExplanation,
   type BTRoadMapInput,
   type BTRoadMapOutput,
 } from "./BTRoadMap.Prompt";
@@ -44,6 +46,7 @@ export function BTRoadMapComponent() {
   const [levelChoice, setLevelChoice] = useState("Beginner");
   const [customLevel, setCustomLevel] = useState("");
   const [output, setOutput] = useState<BTRoadMapOutput | null>(null);
+  const [savedRunId, setSavedRunId] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [assisting, setAssisting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -116,10 +119,48 @@ export function BTRoadMapComponent() {
     setError(null);
     try {
       setOutput(await btRunRoadMap(effectiveInput, ctx.context));
+      setSavedRunId(null);
     } catch (runError) {
       setError(btErrorMessage(runError));
     } finally {
       setRunning(false);
+    }
+  };
+
+  const handleHabitGenerated = async (habit: string, content: string) => {
+    if (!output) return;
+    const nextOutput: BTRoadMapOutput = {
+      ...output,
+      habitExplanations: btUpsertRoadmapHabitExplanation(
+        output.habitExplanations,
+        habit,
+        content,
+      ),
+    };
+    setOutput(nextOutput);
+    const title = `Roadmap: ${input.idea}`;
+    try {
+      if (savedRunId) {
+        await btUpdateSavedRun(savedRunId, {
+          title,
+          input: effectiveInput as unknown as Record<string, unknown>,
+          output: nextOutput as unknown as Record<string, unknown>,
+        });
+      } else {
+        const saved = await btSaveRun({
+          toolId: TOOL.id,
+          title,
+          input: effectiveInput as unknown as Record<string, unknown>,
+          output: nextOutput as unknown as Record<string, unknown>,
+          contentType: "markdown",
+          context: ctx.context,
+          agentId: ctx.agentId,
+          skillIds: ctx.skillIds,
+        });
+        setSavedRunId(saved.id);
+      }
+    } catch (saveError) {
+      setError(btErrorMessage(saveError));
     }
   };
 
@@ -212,7 +253,11 @@ export function BTRoadMapComponent() {
       }
       output={
         output ? (
-          <BTRoadMapOutputView output={output} aiConfig={ctx.context.aiConfig} />
+          <BTRoadMapOutputView
+            output={output}
+            aiConfig={ctx.context.aiConfig}
+            onHabitGenerated={handleHabitGenerated}
+          />
         ) : (
           <div className="flex min-h-48 items-center justify-center p-6 text-sm text-[#8a7960]">
             Run the tool to see output here.
@@ -230,6 +275,8 @@ export function BTRoadMapComponent() {
             context={ctx.context}
             agentId={ctx.agentId}
             skillIds={ctx.skillIds}
+            savedRunId={savedRunId}
+            onSaved={(saved) => setSavedRunId(saved.id)}
           />
         ) : null
       }

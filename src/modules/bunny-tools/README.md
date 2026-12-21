@@ -118,6 +118,7 @@ the selected text to the configured AI provider.
 /modules/bunny-tools/skills               skill CRUD + AI drafting
 /modules/bunny-tools/variables            variable CRUD + AI suggestions
 /modules/bunny-tools/library             saved outputs
+/modules/bunny-tools/roadmap-content     generated RoadMap habit content
 /modules/bunny-tools/doctor               patient charts dashboard
 /modules/bunny-tools/doctor/patients/[id] patient chart + EMR records
 /modules/bunny-tools/doctor/patients/[id]/consult  new consultation
@@ -149,6 +150,9 @@ the selected text to the configured AI provider.
   `type` (`text` / `textarea` / `code`) that selects the editor, including a
   self-contained CodeMirror component. Variables are opt-in: tools start with
   0 selected (`[]`), and only user-selected values are included in a run.
+- Each tool's context bar includes a `New {tool}` action that remounts the
+  current tool page to start a fresh session without touching global settings
+  or saved Library rows.
 - All 12 tools: structured/text generation through Helix, explicit
   Copy/Download/Save actions, and per-tool limits from `BT_LIMITS`.
 - Redesigned live outputs (reused for saved runs via `BTSavedOutputView`):
@@ -173,7 +177,25 @@ the selected text to the configured AI provider.
 - Mock Data suggests fields and emits CSV or PostgreSQL `INSERT` statements.
 - OCR accepts pasted text, `.txt`/`.md` files, and up to 5 images (PDF rejected).
 - Saved outputs live only in `BunnyToolsDataDB` (`savedRuns`); the Library can
-  search, filter, star, export, open, and delete runs.
+  search, filter, star, export, open, and delete runs. Copy, Download, and
+  Save/Update Library sit in the Output header; Markdown exports recursively
+  format nested objects/arrays into readable Markdown, and saved-run exports
+  use the same formatter.
+- Job Posting saves the posting content, background, source mode, and URL with
+  each saved run; selecting a saved run reloads those input fields. Reviews
+  include an AI-proposed title, and the saved/live output links to the original
+  posting in a new tab when a URL is present.
+- RoadMap skill/resource searches open an embedded Google iframe modal with an
+  open-in-new-tab fallback. Generated habit explanations are stored on the
+  roadmap output, shown by a generated icon and counter, and auto-save/update
+  the roadmap in Library; `/modules/bunny-tools/roadmap-content` lists all
+  generated habit explanations.
+- Brainstorm theme clusters always receive a non-empty theme fallback. Cluster
+  ideas and wildcards can be expanded into 300–500 word Markdown explainers
+  that are saved with the brainstorm output.
+- App Editor previews can open in a large modal and download as a standalone
+  HTML file; Prompt Refiner includes a Prompt Studio that runs initial, refined,
+  and custom prompt variants against one test input and compares their outputs.
 - The Mental Model decision journal lives in `BunnyToolsDataDB` (`decisions`)
   and is written only through `modules/library/BTDecision.Repository.ts`.
 - Doctor is a local health workspace: separate patient charts, EMR-style records

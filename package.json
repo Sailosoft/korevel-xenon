@@ -10,7 +10,8 @@
     "build:fresh": "npm run clean && next build",
     "start": "next start",
     "start:pm2": "npm run build && pm2 start ecosystem.config.js && pm2 status",
-    "lint": "eslint"
+    "lint": "eslint",
+    "docker:compose-up": "docker compose up -d --build --force-recreate"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.20",

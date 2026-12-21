@@ -326,7 +326,10 @@ export function BTSavedOutputView({ run }: BTSavedOutputViewProps) {
         !Array.isArray(record.files)
       ) {
         return (
-          <BTAppEditorOutputView output={output as unknown as BTAppEditorOutput} />
+          <BTAppEditorOutputView
+            output={output as unknown as BTAppEditorOutput}
+            title={run.title}
+          />
         );
       }
       break;
@@ -354,9 +357,13 @@ export function BTSavedOutputView({ run }: BTSavedOutputViewProps) {
 
     case "job-posting":
       if (btHasArray(record, "sections")) {
+        const savedInput = btAsRecord(run.input);
         return (
           <BTJobPostingOutputView
             output={output as unknown as BTJobPostingOutput}
+            sourceUrl={
+              typeof savedInput?.url === "string" ? savedInput.url : undefined
+            }
           />
         );
       }
